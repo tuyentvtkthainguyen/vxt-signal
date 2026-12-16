@@ -125,7 +125,7 @@ canvas{touch-action:pan-y}
 <body>
 <header>
   <div class="hrow">
-  <h1>VXT Signal <small>quét Long/Short toàn sàn Binance</small></h1>
+  <h1>VXT Signal <small>quét Long/Short toàn sàn <span id="exName">Binance</span></small></h1>
   <span class="liveW" style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--mu)"><i id="liveDot" style="width:9px;height:9px;border-radius:50%;background:#6e7681;display:inline-block"></i><span id="liveTxt">Tắt</span></span>
   <span class="monly" style="flex:1"></span>
   <button class="pri" id="btnScan">▶ Quét</button>
@@ -133,6 +133,7 @@ canvas{touch-action:pan-y}
   <button id="btnMenu" class="monly">☰</button>
   </div>
   <div id="ctl">
+  <label>Sàn <select id="exch"><option value="binance">Binance</option><option value="gate">Gate</option></select></label>
   <label>Thị trường <select id="market"><option value="fut">Futures USDT-M</option><option value="spot">Spot USDT</option></select></label>
   <label>Khung <select id="tf">
     <option>5m</option><option>15m</option><option>30m</option><option selected>1h</option><option>2h</option><option>4h</option><option>1d</option></select></label>
@@ -171,6 +172,8 @@ canvas{touch-action:pan-y}
       <label><input type="checkbox" id="showLv" checked> Vùng giá</label>
       <label><input type="checkbox" id="showNx" checked> 🎯 Vào sắp tới</label>
       <label><input type="checkbox" id="showWh" checked> 🦈 Cá mập</label>
+      <label>Khung biểu đồ <select id="chartTf"><option value="scan">= khung quét</option><option>1m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option>1h</option><option>2h</option><option>4h</option><option>1d</option><option>1w</option></select></label>
+      <span id="chLive" style="font-size:12px"></span>
       <button id="btnReload">⟳ Tải lại coin</button>
       <button id="btnFit">Vừa khung</button>
     </div>
@@ -744,10 +747,10 @@ const LS = {
 let cfg = Object.assign({}, VXT.DEFAULT, LS.get('cfg', {}));
 const uiSaved = LS.get('ui', {});
 if (uiSaved.v !== 2) { delete uiSaved.minVol; } // bản mới: bỏ mức lọc KL cũ (10–20 triệu) để quét được nhiều coin hơn
-for (const k of ['market', 'tf', 'limit', 'minVol', 'auto']) if (uiSaved[k] != null) $(k).value = uiSaved[k];
+for (const k of ['exch', 'market', 'tf', 'limit', 'minVol', 'auto', 'chartTf']) if (uiSaved[k] != null && $(k)) $(k).value = uiSaved[k];
 $('notify').checked = !!uiSaved.notify; $('withSpot').checked = uiSaved.withSpot !== false; $('live').checked = uiSaved.live !== false; $('autostart').checked = uiSaved.autostart !== false;
 if (uiSaved.auto == null) $('auto').value = '30';
-const saveUI = () => LS.set('ui', { market: $('market').value, tf: $('tf').value, limit: $('limit').value, minVol: $('minVol').value, auto: $('auto').value, notify: $('notify').checked, live: $('live').checked, autostart: $('autostart').checked, wake: $('wake').checked, withSpot: $('withSpot').checked, v: 2 });
+const saveUI = () => LS.set('ui', { exch: $('exch').value, chartTf: $('chartTf').value, market: $('market').value, tf: $('tf').value, limit: $('limit').value, minVol: $('minVol').value, auto: $('auto').value, notify: $('notify').checked, live: $('live').checked, autostart: $('autostart').checked, wake: $('wake').checked, withSpot: $('withSpot').checked, v: 2 });
 
 /* ---------- API Binance (dữ liệu công khai) ---------- */
 const STABLE = new Set(['USDC', 'FDUSD', 'TUSD', 'BUSD', 'DAI', 'USDP', 'EUR', 'AEUR', 'EURI', 'USDE', 'XUSD', 'BFUSD', 'USD1', 'PAXG', 'GBP', 'TRY', 'BRL']);
@@ -767,8 +770,14 @@ class Limiter {
     }
   }
 }
-const limiters = { fut: new Limiter(API.fut.cap), spot: new Limiter(API.spot.cap) };
-let base = { fut: API.fut.bases[0], spot: API.spot.bases[0] };
+// Sàn Gate (API v4 công khai, không cần khóa)
+API.gfut = { ex: 'gate', bases: ['https://api.gateio.ws/api/v4'], cap: 900, maxLimit: 1999 };
+API.gspot = { ex: 'gate', bases: ['https://api.gateio.ws/api/v4'], cap: 900, maxLimit: 1000 };
+const limiters = { fut: new Limiter(API.fut.cap), spot: new Limiter(API.spot.cap), gfut: new Limiter(API.gfut.cap), gspot: new Limiter(API.gspot.cap) };
+let base = { fut: API.fut.bases[0], spot: API.spot.bases[0], gfut: API.gfut.bases[0], gspot: API.gspot.bases[0] };
+const isSpotMk = (m) => m === 'spot' || m === 'gspot', isFutMk = (m) => m === 'fut' || m === 'gfut', isGate = (m) => m === 'gfut' || m === 'gspot';
+const EXN = { fut: 'Binance Futures', spot: 'Binance Spot', gfut: 'Gate Futures', gspot: 'Gate Spot' };
+const gateTf = (tf) => ({ '1w': '7d' }[tf] || tf);
 
 async function getJSON(mk, path, w) {
   await limiters[mk].take(w);
@@ -778,7 +787,7 @@ async function getJSON(mk, path, w) {
       const r = await fetch(base[mk] + path);
       if (r.status === 429 || r.status === 418) {
         const ra = +r.headers.get('Retry-After') || 30;
-        setStatus(`Binance giới hạn tốc độ, chờ ${ra}s…`); await sleep(ra * 1000); continue;
+        setStatus(`${isGate(mk) ? 'Gate' : 'Binance'} giới hạn tốc độ, chờ ${ra}s…`); await sleep(ra * 1000); continue;
       }
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return await r.json();
@@ -823,19 +832,33 @@ function fp(sym, p) {
 }
 const f1 = (x, d = 1) => (x == null || isNaN(x) ? '–' : x === Infinity ? '∞' : x.toFixed(d));
 const fv = (x) => (x >= 1e9 ? (x / 1e9).toFixed(2) + 'B' : (x / 1e6).toFixed(1) + 'M');
-const tfMs = { '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '2h': 72e5, '4h': 144e5, '1d': 864e5 };
+const tfMs = { '1m': 6e4, '3m': 18e4, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '2h': 72e5, '4h': 144e5, '8h': 288e5, '1d': 864e5, '1w': 6048e5 };
 const fmtT = (t) => { const d = new Date(t); const p = (n) => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 
 /* ---------- Tải & phân tích 1 coin ---------- */
-async function loadSym(mk, sym, tf, limit) {
-  const api = API[mk];
-  const raw = await getJSON(mk, `${api.kl}?symbol=${sym}&interval=${tf}&limit=${limit}`, api.kw(limit));
-  const now = Date.now();
-  const cd = { t: [], o: [], h: [], l: [], c: [], v: [], tb: [] }; let live = null;
-  for (const k of raw) {
-    if (+k[6] >= now) { live = { t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] }; continue; } // nến chưa đóng
-    cd.t.push(+k[0]); cd.o.push(+k[1]); cd.h.push(+k[2]); cd.l.push(+k[3]); cd.c.push(+k[4]); cd.v.push(+k[5]); cd.tb.push(+k[9]);
+// Lấy nến từ sàn bất kỳ, trả về dạng chung: nến đã đóng (cd) + nến đang chạy (live)
+async function fetchK(mk, sym, tf, limit) {
+  const now = Date.now(), step = tfMs[tf], cd = { t: [], o: [], h: [], l: [], c: [], v: [], tb: [] }; let live = null;
+  const put = (b, closed) => { if (!closed) { live = b; return; } for (const k of ['t', 'o', 'h', 'l', 'c', 'v']) cd[k].push(b[k]); if (b.tb != null && !isNaN(b.tb)) cd.tb.push(b.tb); };
+  if (mk === 'fut' || mk === 'spot') {
+    const api = API[mk], lim = Math.min(limit, api.maxLimit);
+    const raw = await getJSON(mk, `${api.kl}?symbol=${sym}&interval=${tf}&limit=${lim}`, api.kw(lim));
+    for (const k of raw) put({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], tb: +k[9] }, +k[6] < now);
+  } else {
+    const u = meta.get(sym) || universe.get(sym); if (!u) throw new Error('Không có ' + sym + ' trên Gate');
+    if (mk === 'gfut') {
+      const r = await getJSON('gfut', `/futures/usdt/candlesticks?contract=${u.xs}&interval=${gateTf(tf)}&limit=${Math.min(limit, 1999)}`, 1);
+      for (const k of r) { const t = +k.t * 1000; put({ t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: (+k.v || 0) * (u.qm || 1) }, t + step <= now); }
+    } else {
+      const r = await getJSON('gspot', `/spot/candlesticks?currency_pair=${u.xs}&interval=${gateTf(tf)}&limit=${Math.min(limit, 1000)}`, 1);
+      for (const k of r) { const t = +k[0] * 1000; put({ t, o: +k[5], h: +k[3], l: +k[4], c: +k[2], v: +k[6] }, String(k[7]) === 'true' || t + step <= now); }
+    }
   }
+  if (cd.tb.length !== cd.c.length) cd.tb = []; // sàn không có khối lượng mua chủ động
+  return { cd, live };
+}
+async function loadSym(mk, sym, tf, limit) {
+  const { cd, live } = await fetchK(mk, sym, tf, limit);
   if (cd.c.length < 40) return 'few'; // coin mới niêm yết: chưa đủ 40 nến ở khung này
   const a = VXT.analyze(cd, cfg, extMap.get(sym) || {});
   cache.set(sym, { cd, live, a });
@@ -863,7 +886,7 @@ function updNext(r) {
   if (passed) { x.lp = 1; x.leta = 0; x.state = x.order.startsWith('Lệnh chờ') ? 'Giá đang trong vùng vào' : 'Đã kích hoạt'; }
   else { const D = Math.abs(x.near - r.price); x.lp = VXT.probTouch(D, r.sigma, cfg.horizon); x.leta = VXT.etaBars(D, r.sigma); x.state = ''; }
 }
-const fmtEta = (bars) => { if (bars == null || isNaN(bars)) return '–'; const ms = bars * (tfMs[$('tf').value] || 36e5), hr = ms / 36e5; return hr < 1 ? `${Math.round(ms / 6e4)} phút` : hr < 48 ? `${hr.toFixed(hr < 10 ? 1 : 0)} giờ` : `${(hr / 24).toFixed(1)} ngày`; };
+const fmtEta = (bars, tf) => { if (bars == null || isNaN(bars)) return '–'; const ms = bars * (tfMs[tf || $('tf').value] || 36e5), hr = ms / 36e5; return hr < 1 ? `${Math.round(ms / 6e4)} phút` : hr < 48 ? `${hr.toFixed(hr < 10 ? 1 : 0)} giờ` : `${(hr / 24).toFixed(1)} ngày`; };
 
 // Báo rõ coin nào chưa được quét và vì sao
 function showSkipped() {
@@ -895,25 +918,59 @@ async function forceScan(sym, quiet) {
   } catch (e) { if (!quiet) setStatus('Lỗi tải ' + sym + ': ' + e.message); return false; }
 }
 
+// Danh sách coin trên Gate (Futures USDT vĩnh cửu + Spot cặp USDT)
+let gateSpotSet = null;
+async function gateUniverse(mk) {
+  extMap.clear(); meta.clear(); universe.clear(); skipped = { vol: 0, few: [], err: [] };
+  const lev = /\d+[LS]$/; // bỏ token đòn bẩy kiểu BTC3L, ETH5S
+  if (mk === 'gfut') {
+    const [cons, ticks] = await Promise.all([getJSON('gfut', '/futures/usdt/contracts', 1), getJSON('gfut', '/futures/usdt/tickers', 1)]);
+    const tm = new Map(ticks.map((t) => [t.contract, t]));
+    for (const c of cons) {
+      if (c.in_delisting || (c.status && c.status !== 'trading')) continue;
+      const [b, q] = String(c.name).split('_'); if (q !== 'USDT' || STABLE.has(b)) continue;
+      const t = tm.get(c.name); if (!t) continue; const sym = b + 'USDT';
+      universe.set(sym, { mk: 'gfut', xs: c.name, base: b, price: +t.last, chg: +t.change_percentage, qv: +(t.volume_24h_quote || t.volume_24h_settle || 0), dec: c.order_price_round ? decimalsOf(c.order_price_round) : null, qm: +c.quanto_multiplier || 1 });
+      extMap.set(sym, { funding: +c.funding_rate, nft: +c.funding_next_apply * 1000, mark: +(t.mark_price || c.mark_price), idx: +(t.index_price || c.index_price), ih: (+c.funding_interval || 28800) / 3600 });
+    }
+  }
+  if (mk === 'gspot' || $('withSpot').checked || mk === 'gfut') {
+    try {
+      const [pairs, ticks] = await Promise.all([getJSON('gspot', '/spot/currency_pairs', 1), getJSON('gspot', '/spot/tickers', 1)]);
+      const tm = new Map(ticks.map((t) => [t.currency_pair, t])); gateSpotSet = new Set();
+      for (const p of pairs) {
+        if (p.quote !== 'USDT' || p.trade_status !== 'tradable' || STABLE.has(p.base) || lev.test(p.base)) continue;
+        const sym = p.base + 'USDT'; gateSpotSet.add(sym);
+        if (universe.has(sym) || (mk === 'gfut' && !$('withSpot').checked)) continue; // đã có Futures thì ưu tiên Futures
+        const t = tm.get(p.id); if (!t) continue;
+        universe.set(sym, { mk: 'gspot', xs: p.id, base: p.base, price: +t.last, chg: +t.change_percentage, qv: +t.quote_volume || 0, dec: p.precision != null ? +p.precision : null });
+      }
+    } catch (e) { if (mk === 'gspot') throw e; }
+  }
+  if (!universe.size) throw new Error('Không tải được danh sách coin của Gate (mạng chặn hoặc trình duyệt chặn kết nối tới api.gateio.ws).');
+}
+
 /* ---------- Quét toàn sàn ---------- */
 async function scan() {
   if (scanning) return;
   clearTimeout(nextTimer);
   saveUI();
-  const want = $('market').value, tf = $('tf').value;
+  const ex = $('exch').value, want = (ex === 'gate' ? 'g' : '') + $('market').value, tf = $('tf').value;
   scanning = true; stopFlag = false; Live.stop(true);
   $('btnScan').disabled = true; $('btnStop').style.display = '';
   const fresh = [];
   let mk = want, note = '';
   try {
-    setStatus('Đang kết nối Binance…'); pct(0);
-    mk = await pickBase(want);
+    setStatus(`Đang kết nối ${ex === 'gate' ? 'Gate' : 'Binance'}…`); pct(0);
+    mk = isGate(want) ? want : await pickBase(want);
     if (mk !== want) note = ' · ⚠ Không vào được máy chủ Futures, đang dùng dữ liệu Spot (giá gần như trùng Futures)';
     activeMk = mk;
     const limit = Math.min(+$('limit').value, API[mk].maxLimit), minVol = (+$('minVol').value || 0) * 1e6;
     const key = `${mk}|${tf}|${limit}`;
     if (key !== scanKey) { rows.clear(); cache.clear(); prevNew = null; selected = null; scanKey = key; }
     else prevNew = new Set([...rows.values()].filter((r) => r.status === 'NEW').map((r) => r.key));
+    if (isGate(mk)) await gateUniverse(mk);
+    else {
     const [info, tick] = await Promise.all([getJSON(mk, API[mk].info, API[mk].wInfo), getJSON(mk, API[mk].tick, API[mk].wTick)]);
     const tmap = new Map(tick.map((t) => [t.symbol, t]));
     extMap.clear();
@@ -942,6 +999,7 @@ async function scan() {
         addU(si, new Map(st.map((t) => [t.symbol, t])), 'spot');
         for (const [k, u] of universe) if (!before.has(k) && futBases.has(u.base)) universe.delete(k); // đã có trên Futures thì bỏ bản Spot
       } catch {}
+    }
     }
     for (const [k, u] of universe) { if (u.qv < minVol) { skipped.vol++; continue; } meta.set(k, u); }
     const list = [...meta.keys()].sort((a, b) => meta.get(b).qv - meta.get(a).qv);
@@ -997,12 +1055,12 @@ async function scan() {
     }
     if (selected && cache.has(selected)) showDetail(selected, true);
     const nNew = [...rows.values()].filter((r) => r.status === 'NEW').length;
-    const nSpot = [...rows.keys()].filter((k) => meta.get(k)?.mk === 'spot' && mk === 'fut').length;
+    const nSpot = [...rows.keys()].filter((k) => isSpotMk(meta.get(k)?.mk) && isFutMk(mk)).length;
     setStatus(`${stopFlag ? 'Đã dừng' : 'Xong'}: ${rows.size}/${universe.size} coin${nSpot ? ` (gồm ${nSpot} coin chỉ có Spot)` : ''}, ${nNew} tín hiệu mới · ${((Date.now() - t0) / 1000).toFixed(0)}s · ${fmtT(Date.now())}${note}`);
     showSkipped();
     if (fresh.length && $('notify').checked) alertNew(fresh);
-    if ($('live').checked && !stopFlag) { Live.start(mk, tf); Whale.start(mk); }
-    if (mk === 'fut' && !stopFlag) FUND.load(); else FUND.render();
+    if ($('live').checked && !stopFlag) { Live.start(mk, tf); if (isGate(mk)) Whale.stop(); else Whale.start(mk); }
+    if ((mk === 'fut' || mk === 'gfut') && !stopFlag) FUND.load(); else FUND.render();
   } catch (e) {
     setStatus('Lỗi: ' + e.message);
   } finally {
@@ -1032,7 +1090,7 @@ function alertNew(list) {
 
 /* ---------- Bảng ---------- */
 const COLS = [
-  { k: 'sym', l: 'Coin', v: (r) => r.sym, h: (r) => `<b>${r.base}</b><span class="m">/USDT</span>${activeMk === 'fut' && meta.get(r.sym)?.mk === 'spot' ? ' <span class="pill pW" title="Coin chỉ có trên Spot">Spot</span>' : ''}` },
+  { k: 'sym', l: 'Coin', v: (r) => r.sym, h: (r) => `<b>${r.base}</b><span class="m">/USDT</span>${isFutMk(activeMk) && isSpotMk(meta.get(r.sym)?.mk) ? ' <span class="pill pW" title="Coin chỉ có trên Spot">Spot</span>' : ''}` },
   { k: 'status', l: 'Tín hiệu', v: (r) => r.prio, h: (r) => sigCell(r) },
   { k: 'nxP', l: '🎯 Vào sắp tới', v: (r) => (r.nx ? r.nx.lp : -1), h: (r) => nxCell(r) },
   { k: 'score', l: 'Điểm VTS', v: (r) => r.score, h: (r) => scoreCell(r.score) },
@@ -1139,12 +1197,42 @@ $('search').oninput = renderTable; $('onlyGood').onchange = renderTable;
 
 /* ---------- Chi tiết + biểu đồ ---------- */
 const CH = { sym: null, start: 0, count: 150, hover: -1 };
+// Biểu đồ có khung thời gian riêng: cùng khung quét thì dùng chung dữ liệu, khác khung thì tải riêng
+const CHD = { sym: null, tf: null, data: null, loading: false, err: '' };
+const chartTf = () => { const v = $('chartTf').value; return v === 'scan' ? $('tf').value : v; };
+const chartDiff = () => chartTf() !== $('tf').value;
+function chartObj(sym) {
+  if (!chartDiff() && cache.has(sym)) return cache.get(sym);
+  return CHD.sym === sym && CHD.tf === chartTf() ? CHD.data : null;
+}
+async function ensureChart(sym, force) {
+  const tf = chartTf();
+  if (!chartDiff() && cache.has(sym) && !force) { ChartLive.ensure(sym, tf); return; }
+  if (!force && CHD.sym === sym && CHD.tf === tf && (CHD.data || CHD.loading)) { ChartLive.ensure(sym, tf); return; }
+  CHD.sym = sym; CHD.tf = tf; CHD.data = null; CHD.loading = true; CHD.err = ''; draw();
+  const u = meta.get(sym) || universe.get(sym);
+  try {
+    if (!u) throw new Error('chưa có thông tin coin');
+    const { cd, live } = await fetchK(u.mk, sym, tf, 500);
+    if (CHD.sym !== sym || CHD.tf !== tf) return;
+    if (cd.c.length < 40) throw new Error(`chưa đủ 40 nến ở khung ${tf}`);
+    CHD.data = { cd, live, a: VXT.analyze(cd, cfg, extMap.get(sym) || {}), tf };
+  } catch (e) { CHD.err = e.message; }
+  CHD.loading = false;
+  if (CH.sym === sym) { showDetail(sym); ChartLive.ensure(sym, tf); }
+}
 function showDetail(sym, keepView) {
-  selected = sym; if (typeof Whale !== 'undefined') { Whale.focus(sym); setTimeout(() => Whale.renderDetail(sym), 0); } const c = cache.get(sym), r = rows.get(sym); if (!c || !r) return;
+  selected = sym; if (typeof Whale !== 'undefined') { Whale.focus(sym); setTimeout(() => Whale.renderDetail(sym), 0); }
+  const r0 = rows.get(sym); if (!r0) return;
+  const c = chartObj(sym);
+  if (!c) { CH.sym = sym; $('dTitle').innerHTML = `${r0.base}/USDT · khung ${chartTf()} · đang tải…`; ensureChart(sym); draw(); return; }
+  ChartLive.ensure(sym, chartTf());
+  // khác khung quét: dùng kết quả phân tích của khung biểu đồ cho phần chi tiết
+  const r = chartDiff() ? { ...r0, ...c.a.res, st: c.a.bt.stats, sigma: c.a.next && c.a.next.sigma, pnl: null } : r0;
   const n = c.cd.c.length;
   if (!keepView || CH.sym !== sym) { CH.count = Math.min(160, n + 5); CH.start = n + 5 - CH.count; }
   CH.sym = sym;
-  $('dTitle').innerHTML = `${r.base}/USDT · ${$('tf').value} · ${activeMk === 'fut' ? 'Futures' : 'Spot'} &nbsp; ${sigCell(r)}`;
+  $('dTitle').innerHTML = `${r.base}/USDT · khung ${chartTf()} · ${EXN[meta.get(sym)?.mk || activeMk]} &nbsp; ${sigCell(r)}`;
   const st = r.st;
   const items = [
     ['Giá hiện tại', fp(sym, r.price)], ['Điểm VTS', `<span class="${r.score >= 0 ? 'g' : 'r'}">${f1(r.score, 0)}</span>`],
@@ -1166,7 +1254,7 @@ function showDetail(sym, keepView) {
     const p = passed ? 1 : VXT.probTouch(D, r.sigma, cfg.horizon), eta = passed ? 0 : VXT.etaBars(D, r.sigma);
     return `<tr${x.risky ? ' style="background:#2a1a1c"' : ''}><td>${i + 1}</td><td>${x.dir > 0 ? '<span class="g">LONG</span>' : '<span class="r">SHORT</span>'}</td><td>${x.kind}${x.risky ? ' <span class="r">⚠</span>' : ''}<br><span class="m">${x.order}</span></td>
     <td>${x.lo !== x.hi ? `${fp(sym, x.lo)} – ${fp(sym, x.hi)}` : fp(sym, x.entry)}<br><span class="m">${((x.entry - r.price) / r.price * 100).toFixed(2)}%</span></td>
-    <td><b class="${p >= 0.6 ? 'g' : p >= 0.3 ? 'y' : 'm'}">${passed ? 'Đã tới' : f1(p * 100, 0) + '%'}</b><br><span class="m">${passed ? '' : '≈ ' + eta + ' nến · ' + fmtEta(eta)}</span></td>
+    <td><b class="${p >= 0.6 ? 'g' : p >= 0.3 ? 'y' : 'm'}">${passed ? 'Đã tới' : f1(p * 100, 0) + '%'}</b><br><span class="m">${passed ? '' : '≈ ' + eta + ' nến · ' + fmtEta(eta, chartTf())}</span></td>
     <td class="r">${fp(sym, x.sl)}</td><td class="g">${fp(sym, x.tp1)}<br>${fp(sym, x.tp2)}<br>${fp(sym, x.tp3)}</td><td>${f1(x.rr1, 1)} / ${f1(x.rr2, 1)}</td><td class="m" style="white-space:normal;min-width:120px">${x.conf.join(' + ')}</td></tr>`;
   }).join('') : '<tr><td colspan="9" class="m" style="text-align:center">Coin chưa có xu hướng/nhịp đẩy rõ ràng để xác định điểm vào sắp tới.</td></tr>';
   const mm = c.a.mm, bar = (x) => `<div class="mb"><i style="width:${x.val / x.max * 100}%;background:${x.dump ? 'var(--rd)' : 'var(--gr)'}"></i></div>`;
@@ -1188,12 +1276,13 @@ function showDetail(sym, keepView) {
 
 const cv = $('cv'), ctx = cv.getContext('2d');
 function draw() {
-  const c = cache.get(CH.sym), r = rows.get(CH.sym);
+  const c = chartObj(CH.sym), r0 = rows.get(CH.sym);
+  const r = c && r0 && chartDiff() ? { ...r0, ...c.a.res, nx: c.a.next && c.a.next.list[0] } : r0;
   const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 600, H = isM() ? Math.max(340, Math.min(480, Math.round(window.innerHeight * 0.58))) : 560;
   cv.style.height = H + 'px';
   cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#0d1117'; ctx.fillRect(0, 0, W, H);
-  if (!c) { ctx.fillStyle = '#8b949e'; ctx.font = '13px system-ui'; ctx.fillText('Chọn một coin trong bảng.', 16, 30); return; }
+  if (!c) { ctx.fillStyle = '#8b949e'; ctx.font = '13px system-ui'; ctx.fillText(!CH.sym ? 'Chọn một coin trong bảng.' : CHD.loading ? `Đang tải nến khung ${chartTf()}…` : CHD.err ? 'Không tải được: ' + CHD.err : 'Đang tải…', 16, 30); return; }
   const { cd, live, a } = c, ind = a.ind, n = cd.c.length;
   const padR = 76, padL = 4, top = 10, pB = Math.round(H * 0.7), sTop = pB + 22, sB = H - 18, plotW = W - padR - padL;
   const bw = plotW / CH.count, X = (i) => padL + (i - CH.start + 0.5) * bw;
@@ -1273,7 +1362,7 @@ function draw() {
       const x1 = X(n - 6), x2 = padL + plotW, y1 = Y(Math.max(x.lo, x.hi)), y2 = Y(Math.min(x.lo, x.hi)), col = x.dir > 0 ? '38,166,154' : '239,83,80';
       ctx.fillStyle = `rgba(${col},.18)`; ctx.fillRect(x1, y1 - 2, x2 - x1, Math.max(4, y2 - y1 + 4));
       ctx.strokeStyle = `rgba(${col},.9)`; ctx.setLineDash([6, 3]); ctx.strokeRect(x1, y1 - 2, x2 - x1, Math.max(4, y2 - y1 + 4)); ctx.setLineDash([]);
-      ctx.fillStyle = `rgb(${col})`; ctx.font = '600 10px system-ui'; ctx.fillText(`🎯${k + 1} ${x.dir > 0 ? 'L' : 'S'} ${f1((r.nx === x ? r.nx.lp : x.p) * 100, 0)}%`, x1 + 3, y1 - 5);
+      ctx.fillStyle = `rgb(${col})`; ctx.font = '600 10px system-ui'; ctx.fillText(`🎯${k + 1} ${x.dir > 0 ? 'L' : 'S'} ${f1((r && r.nx === x && r.nx.lp != null ? r.nx.lp : x.p) * 100, 0)}%`, x1 + 3, y1 - 5);
     });
   }
   ctx.restore();
@@ -1331,7 +1420,7 @@ cv.addEventListener('pointerdown', (e) => {
 const ptrEnd = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) drag = null; };
 cv.addEventListener('pointerup', ptrEnd); cv.addEventListener('pointercancel', ptrEnd);
 cv.addEventListener('pointermove', (e) => {
-  const c = cache.get(CH.sym); if (!c) return; const rc = cv.getBoundingClientRect(), mx = e.clientX - rc.left;
+  const c = chartObj(CH.sym); if (!c) return; const rc = cv.getBoundingClientRect(), mx = e.clientX - rc.left;
   if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, e.clientX);
   if (pinch && ptrs.size === 2) { // hai ngón tay: phóng to / thu nhỏ
     const [a, b] = [...ptrs.values()], n = c.cd.c.length, nc = Math.max(20, Math.min(n + 20, pinch.count * pinch.d / Math.max(10, Math.abs(a - b))));
@@ -1342,13 +1431,13 @@ cv.addEventListener('pointermove', (e) => {
 });
 cv.addEventListener('pointerleave', () => { CH.hover = -1; draw(); });
 cv.addEventListener('wheel', (e) => {
-  const c = cache.get(CH.sym); if (!c) return; e.preventDefault();
+  const c = chartObj(CH.sym); if (!c) return; e.preventDefault();
   const rc = cv.getBoundingClientRect(), mx = e.clientX - rc.left, at = idxAt(mx), n = c.cd.c.length;
   const nc = Math.max(20, Math.min(n + 20, CH.count * (e.deltaY > 0 ? 1.15 : 0.87)));
   CH.start = at - (at - CH.start) * nc / CH.count; CH.count = nc; draw();
 }, { passive: false });
 window.addEventListener('resize', () => draw());
-$('btnFit').onclick = () => { const c = cache.get(CH.sym); if (c) { const n = c.cd.c.length; CH.count = Math.min(160, n + 5); CH.start = n + 5 - CH.count; draw(); } };
+$('btnFit').onclick = () => { const c = chartObj(CH.sym); if (c) { const n = c.cd.c.length; CH.count = Math.min(160, n + 5); CH.start = n + 5 - CH.count; draw(); } };
 $('showTrades').onchange = draw; $('showLv').onchange = draw; $('showNx').onchange = draw; $('showWh').onchange = draw;
 $('btnReload').onclick = async () => {
   if (!CH.sym) return; const mk = meta.get(CH.sym)?.mk || activeMk;
@@ -1358,7 +1447,7 @@ $('btnReload').onclick = async () => {
       const pi = await getJSON(mk, `/fapi/v1/premiumIndex?symbol=${CH.sym}`, 1);
       extMap.set(CH.sym, { funding: +pi.lastFundingRate, oiChg: oi.length > 5 ? +oi[oi.length - 1].sumOpenInterest / +oi[0].sumOpenInterest - 1 : undefined });
     } catch {} }
-    await loadSym(mk, CH.sym, $('tf').value, Math.min(+$('limit').value, API[mk].maxLimit)); makeRow(CH.sym); renderTable(); showDetail(CH.sym, true); setStatus('Đã cập nhật ' + CH.sym + ' · ' + fmtT(Date.now())); }
+    await loadSym(mk, CH.sym, $('tf').value, Math.min(+$('limit').value, API[mk].maxLimit)); makeRow(CH.sym); renderTable(); if (chartDiff()) await ensureChart(CH.sym, true); showDetail(CH.sym, true); setStatus('Đã cập nhật ' + CH.sym + ' · ' + fmtT(Date.now())); }
   catch (e) { setStatus('Lỗi tải ' + CH.sym + ': ' + e.message); }
 };
 
@@ -1381,6 +1470,43 @@ const Live = (() => {
       if (retry >= 6) startPoll(); // WebSocket bị chặn → chuyển sang hỏi định kỳ cho coin đang xem
       setTimeout(() => { if (on) socks.push(open(url.replace(/^wss:\/\/[^/]+/, WS[mk][hostIdx]), onMsg, tag)); }, Math.min(30000, 1000 * 2 ** retry));
     };
+    return ws;
+  }
+
+  // Kết nối WebSocket của Gate: nến + giá, giao thức đăng ký kênh riêng
+  const GWS = { gfut: 'wss://fx-ws.gateio.ws/v4/ws/usdt', gspot: 'wss://api.gateio.ws/ws/v4/' };
+  function openGate(g, syms) {
+    const chn = g === 'gfut' ? 'futures' : 'spot', gtf = gateTf(tf), xsMap = new Map(syms.map((s) => [meta.get(s).xs, s])), last = new Map();
+    const ws = new WebSocket(GWS[g]); ws.tag = 'gate';
+    const send = (o) => { try { ws.readyState === 1 && ws.send(JSON.stringify({ time: Math.floor(Date.now() / 1000), ...o })); } catch {} };
+    ws.onopen = () => {
+      send({ channel: chn + '.tickers', event: 'subscribe', payload: [...xsMap.keys()] });
+      for (const xs of xsMap.keys()) send({ channel: chn + '.candlesticks', event: 'subscribe', payload: [gtf, xs] });
+      ws.pingT = setInterval(() => send({ channel: chn + '.ping' }), 20000);
+    };
+    ws.onmessage = (e) => {
+      lastMsg = Date.now(); nMsg++; retry = 0; let d; try { d = JSON.parse(e.data); } catch { return; }
+      if (d.event !== 'update' || !d.result) return;
+      const arr = Array.isArray(d.result) ? d.result : [d.result];
+      if (String(d.channel).endsWith('.tickers')) {
+        onTicker(arr.map((t) => {
+          const s = xsMap.get(t.contract || t.currency_pair), c = +t.last, chp = +t.change_percentage || 0;
+          if (s && g === 'gfut') { const e2 = extMap.get(s) || {}; if (t.funding_rate != null) e2.funding = +t.funding_rate; if (t.mark_price) e2.mark = +t.mark_price; if (t.index_price) e2.idx = +t.index_price; extMap.set(s, e2); }
+          return { s, c, o: c / (1 + chp / 100), q: +(t.volume_24h_quote || t.quote_volume || 0) };
+        }).filter((x) => x.s), g);
+        return;
+      }
+      if (String(d.channel).endsWith('.candlesticks')) for (const k of arr) {
+        const s = xsMap.get(String(k.n || '').slice(gtf.length + 1)); if (!s) continue;
+        const u = meta.get(s), t = +k.t * 1000, bar = { s, t, o: k.o, h: k.h, l: k.l, c: k.c, v: g === 'gfut' ? (+k.v || 0) * (u.qm || 1) : +(k.a || 0) };
+        const p = last.get(s);
+        if (p && t > p.t) onKline({ k: { ...p, x: true } }); // sang nến mới → nến trước đã đóng
+        last.set(s, bar);
+        onKline({ k: { ...bar, x: k.w === true } });
+      }
+    };
+    ws.onerror = () => {};
+    ws.onclose = () => { clearInterval(ws.pingT); socks = socks.filter((x) => x !== ws); if (!on) return; retry++; setTimeout(() => { if (on) socks.push(openGate(g, syms)); }, Math.min(30000, 1000 * 2 ** retry)); };
     return ws;
   }
 
@@ -1428,13 +1554,13 @@ const Live = (() => {
   // Điểm VTS tạm tính trên nến đang chạy (chỉ để theo dõi, tín hiệu vẫn chờ nến đóng)
   let provT = 0;
   function provisional() {
-    const c = cache.get(CH.sym); if (!c || !c.live || Date.now() - provT < 2000) return; provT = Date.now();
+    const c = chartObj(CH.sym); if (!c || !c.live || Date.now() - provT < 2000) return; provT = Date.now();
     const cd = c.cd, L = c.live, k = ['t', 'o', 'h', 'l', 'c', 'v', 'tb'], cd2 = {};
     for (const key of k) cd2[key] = cd[key].concat([L[key]]);
     const ind = VXT.compute(cd2, cfg), n = cd2.c.length - 1;
     c.prov = { score: ind.score[n], sig: ind.signal[n], rsi: ind.rsi[n], adx: ind.adx[n] };
     const el = $('provBox');
-    if (el) el.innerHTML = `VTS tạm tính nến đang chạy: <b class="${c.prov.score >= 0 ? 'g' : 'r'}">${f1(c.prov.score, 0)}</b> · RSI ${f1(c.prov.rsi, 0)} · ADX ${f1(c.prov.adx, 0)}${c.prov.sig ? ` · <b class="${c.prov.sig > 0 ? 'g' : 'r'}">có thể ra tín hiệu ${c.prov.sig > 0 ? 'LONG' : 'SHORT'} khi nến đóng</b>` : ''}`;
+    if (el) el.innerHTML = `Khung ${chartTf()} · VTS tạm tính nến đang chạy: <b class="${c.prov.score >= 0 ? 'g' : 'r'}">${f1(c.prov.score, 0)}</b> · RSI ${f1(c.prov.rsi, 0)} · ADX ${f1(c.prov.adx, 0)}${c.prov.sig ? ` · <b class="${c.prov.sig > 0 ? 'g' : 'r'}">có thể ra tín hiệu ${c.prov.sig > 0 ? 'LONG' : 'SHORT'} khi nến đóng</b>` : ''}`;
   }
 
   // Dự phòng khi mạng chặn WebSocket: hỏi REST 5 giây/lần cho coin đang xem
@@ -1444,9 +1570,10 @@ const Live = (() => {
     pollT = setInterval(async () => {
       if (!CH.sym || !on) return;
       try {
-        const raw = await getJSON(mk, `${API[mk].kl}?symbol=${CH.sym}&interval=${tf}&limit=3`, 1);
-        for (const x of raw) onKline({ k: { s: CH.sym, t: +x[0], o: x[1], h: x[2], l: x[3], c: x[4], v: x[5], V: x[9], x: +x[6] < Date.now() } });
-        const r = rows.get(CH.sym); if (r) { r.price = +raw[raw.length - 1][4]; dirtyTbl = true; }
+        const { cd, live } = await fetchK(meta.get(CH.sym)?.mk || mk, CH.sym, tf, 3), n = cd.t.length;
+        if (n) onKline({ k: { s: CH.sym, t: cd.t[n - 1], o: cd.o[n - 1], h: cd.h[n - 1], l: cd.l[n - 1], c: cd.c[n - 1], v: cd.v[n - 1], x: true } });
+        if (live) onKline({ k: { s: CH.sym, ...live, x: false } });
+        const r = rows.get(CH.sym); if (r && (live || n)) { r.price = live ? live.c : cd.c[n - 1]; dirtyTbl = true; }
       } catch {}
     }, 5000);
   }
@@ -1455,9 +1582,10 @@ const Live = (() => {
     stop(true);
     mk = market; tf = interval; on = true; hostIdx = 0; retry = 0; nMsg = 0;
     // mỗi coin dùng máy chủ của thị trường của nó (Futures hoặc Spot)
-    for (const g of ['fut', 'spot']) {
+    for (const g of ['fut', 'spot', 'gfut', 'gspot']) {
       const syms = [...rows.keys()].filter((s) => (meta.get(s)?.mk || mk) === g).map((s) => s.toLowerCase());
       if (!syms.length) continue;
+      if (isGate(g)) { const up = [...rows.keys()].filter((s) => meta.get(s)?.mk === g); for (let i = 0; i < up.length; i += 100) socks.push(openGate(g, up.slice(i, i + 100))); continue; }
       const host = g === mk ? WS[g][hostIdx] : WS[g][0];
       socks.push(open(`${host}/stream?streams=!miniTicker@arr${g === 'fut' ? '/!markPrice@arr@1s' : ''}`, (m) => onTicker(m, g), 'ticker'));
       for (let i = 0; i < syms.length; i += 150) { // tối đa 150 luồng mỗi kết nối
@@ -1479,19 +1607,76 @@ const Live = (() => {
   }
   function stop(silent) {
     on = false;
-    for (const ws of socks) { try { ws.onclose = null; ws.close(); } catch {} }
+    for (const ws of socks) { try { clearInterval(ws.pingT); ws.onclose = null; ws.close(); } catch {} }
     socks = []; clearInterval(pollT); pollT = null; clearInterval(uiT); uiT = null; lastMsg = 0;
     if (!silent || !$('live').checked) dot('Tắt', '#6e7681');
   }
   // Quay lại tab sau khi ẩn lâu → nối lại ngay
   document.addEventListener('visibilitychange', () => { if (!document.hidden && on && lastMsg && Date.now() - lastMsg > 15000) start(mk, tf); });
-  return { start, stop, isOn: () => on };
+  return { start, stop, isOn: () => on, prov: provisional };
 })();
 $('live').onchange = () => {
   saveUI();
-  if ($('live').checked) { if (rows.size) { Live.start(activeMk, $('tf').value); Whale.start(activeMk); } else scan(); }
+  if ($('live').checked) { if (rows.size) { Live.start(activeMk, $('tf').value); if (!isGate(activeMk)) Whale.start(activeMk); } else scan(); }
   else { Live.stop(); Whale.stop(); }
 };
+
+/* ---------- NẾN TRỰC TIẾP CHO BIỂU ĐỒ (luồng riêng của coin đang xem, khung đang chọn) ---------- */
+const ChartLive = (() => {
+  const BWS = { fut: 'wss://fstream.binance.com', spot: 'wss://data-stream.binance.vision' };
+  const GWS = { gfut: 'wss://fx-ws.gateio.ws/v4/ws/usdt', gspot: 'wss://api.gateio.ws/ws/v4/' };
+  let ws = null, key = '', pingT = null, retry = 0, lastMsg = 0, raf = 0, lastBar = null;
+  const lab = (t, col) => { const el = $('chLive'); if (el) { el.textContent = t; el.style.color = col; } };
+  function stop() { key = ''; clearInterval(pingT); if (ws) { ws.onclose = null; try { ws.close(); } catch {} } ws = null; lab('', ''); }
+  function ensure(sym, tf) { if (key === sym + '|' + tf && ws) return; start(sym, tf); }
+  function start(sym, tf) {
+    stop(); const u = meta.get(sym) || universe.get(sym); if (!u) return;
+    const k0 = sym + '|' + tf; key = k0; lastBar = null; lab('● đang nối…', '#d29922');
+    if (isGate(u.mk)) {
+      const chn = u.mk === 'gfut' ? 'futures' : 'spot', gtf = gateTf(tf);
+      ws = new WebSocket(GWS[u.mk]);
+      const send = (o) => { try { ws.readyState === 1 && ws.send(JSON.stringify({ time: Math.floor(Date.now() / 1000), ...o })); } catch {} };
+      ws.onopen = () => { send({ channel: chn + '.candlesticks', event: 'subscribe', payload: [gtf, u.xs] }); pingT = setInterval(() => send({ channel: chn + '.ping' }), 20000); };
+      ws.onmessage = (e) => {
+        let d; try { d = JSON.parse(e.data); } catch { return; }
+        if (d.event !== 'update' || !String(d.channel).endsWith('.candlesticks') || !d.result) return;
+        for (const k of Array.isArray(d.result) ? d.result : [d.result]) {
+          const t = +k.t * 1000, bar = { t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: u.mk === 'gfut' ? (+k.v || 0) * (u.qm || 1) : +(k.a || 0) };
+          if (lastBar && t > lastBar.t) apply(sym, tf, lastBar, true);
+          lastBar = bar; apply(sym, tf, bar, k.w === true);
+        }
+      };
+    } else {
+      ws = new WebSocket(`${BWS[u.mk]}/ws/${sym.toLowerCase()}@kline_${tf}`);
+      ws.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch { return; } const k = d.k; if (!k) return;
+        apply(sym, tf, { t: k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v, tb: +k.V }, k.x); };
+    }
+    ws.onerror = () => {};
+    ws.onclose = () => { clearInterval(pingT); if (key !== k0) return; lab('● mất kết nối, đang nối lại…', '#ef5350'); setTimeout(() => { if (key === k0) { key = ''; start(sym, tf); } }, Math.min(30000, 1000 * 2 ** ++retry)); };
+  }
+  function apply(sym, tf, bar, closed) {
+    lastMsg = Date.now(); retry = 0;
+    if (CH.sym !== sym || chartTf() !== tf) return;
+    const c = chartObj(sym); if (!c) return;
+    const cd = c.cd, n = cd.t.length;
+    const r = rows.get(sym);
+    if (r && !Live.isOn()) { r.price = bar.c; } // không bật Trực tiếp: vẫn cập nhật giá coin đang xem
+    if (!closed) { if (!c.live || bar.t >= c.live.t) c.live = bar; schedule(); return; }
+    if (bar.t <= cd.t[n - 1]) return; // đã có
+    const shared = c === cache.get(sym);
+    if (shared && Live.isOn()) return; // luồng quét trực tiếp sẽ tính lại
+    if (bar.t - cd.t[n - 1] > tfMs[tf] * 1.5) { ensureChart(sym, true); return; } // thiếu nến → tải lại
+    for (const k of ['t', 'o', 'h', 'l', 'c', 'v']) { cd[k].push(bar[k]); cd[k].shift(); }
+    if (cd.tb.length) { cd.tb.push(bar.tb ?? 0); cd.tb.shift(); }
+    delete cd.piv; c.live = null; c.a = VXT.analyze(cd, cfg, extMap.get(sym) || {});
+    if (shared) { makeRow(sym); renderTable(); }
+    showDetail(sym, true);
+  }
+  function schedule() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; Live.prov(); draw(); }); }
+  setInterval(() => { if (!key) return; const age = (Date.now() - lastMsg) / 1000; if (lastMsg && age < 15) lab(`● nến trực tiếp ${chartTf()}`, '#26a69a'); else if (lastMsg && age > 40 && ws) { lab('● kết nối treo, nối lại…', '#ef5350'); const [s, t] = key.split('|'); key = ''; start(s, t); } }, 3000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && key && Date.now() - lastMsg > 20000) { const [s, t] = key.split('|'); key = ''; start(s, t); } });
+  return { ensure, stop };
+})();
 
 /* ---------- 🦈 THEO DÕI CÁ MẬP: thu thập dấu hiệu gom / bơm / xả ----------
    Chỉ dùng dữ liệu thị trường công khai của Binance. Nhật ký lưu trong trình duyệt của anh (IndexedDB), không gửi đi đâu. */
@@ -1582,6 +1767,7 @@ const Whale = (() => {
   async function scanDepth(sym) {
     const mk = S.mk, path = mk === 'fut' ? `/fapi/v1/depth?symbol=${sym}&limit=100` : `/api/v3/depth?symbol=${sym}&limit=100`;
     let d; try { d = await getJSON(mk, path, 5); } catch { return; }
+    if (!d || !Array.isArray(d.bids) || !Array.isArray(d.asks)) return;
     const px = rows.get(sym)?.price; if (!px) return;
     const side = (arr, dir) => arr.map(([p, q]) => ({ p: +p, usd: +p * +q })).filter((x) => Math.abs(x.p - px) / px <= 0.03 && (x.p - px) * dir < 0);
     const bids = side(d.bids, 1), asks = side(d.asks, -1), all = bids.concat(asks).map((x) => x.usd).sort((a, b) => a - b);
@@ -1695,7 +1881,7 @@ const Whale = (() => {
     S.timers.push(setInterval(() => { if (S.dirty) { S.dirty = false; renderPanel(); } if (dirtyChartW) { dirtyChartW = false; draw(); } }, 2000));
     setTimeout(tick, 15000);
   }
-  function stop() { S.on = false; for (const s of S.socks) s.close(); S.socks = []; for (const t of S.timers) clearInterval(t); S.timers = []; renderPanel(); }
+  function stop() { S.on = false; S.watch = new Set(); S.label.clear(); for (const s of S.socks) s.close(); S.socks = []; for (const t of S.timers) clearInterval(t); S.timers = []; renderPanel(); }
   function setWatch() {
     const nw = pickWatch(), add = [...nw].filter((s) => !S.watch.has(s)), del = [...S.watch].filter((s) => !nw.has(s));
     if (S.aggSock) {
@@ -1725,7 +1911,7 @@ const Whale = (() => {
   function renderPanel() {
     if (!$('whEv')) return;
     const mins = S.startT ? Math.round((Date.now() - S.startT) / 6e4) : 0;
-    $('whStat').innerHTML = S.on ? `<span class="g">● đang thu thập</span> · ${S.watch.size} coin · lệnh lớn, sổ lệnh${S.mk === 'fut' ? ', thanh lý, top trader, OI' : ''} · đã chạy ${mins} phút · ${S.ev.length} sự kiện lưu trên máy` : '<span class="m">Tắt (bật ⚡ Trực tiếp để thu thập)</span>';
+    $('whStat').innerHTML = S.on ? `<span class="g">● đang thu thập</span> · ${S.watch.size} coin · lệnh lớn, sổ lệnh${S.mk === 'fut' ? ', thanh lý, top trader, OI' : ''} · đã chạy ${mins} phút · ${S.ev.length} sự kiện lưu trên máy` : (isGate(activeMk) ? '<span class="y">Theo dõi cá mập (lệnh lớn, thanh lý, top trader, OI) hiện chỉ hỗ trợ Binance.</span>' : '<span class="m">Tắt (bật ⚡ Trực tiếp để thu thập)</span>');
     const ev = filtered().slice(-300).reverse();
     $('whEv').tBodies[0].innerHTML = ev.map((e) => evRow(e, true)).join('') || '<tr><td colspan="4" class="m" style="text-align:center;padding:14px">Chưa có sự kiện. Dữ liệu sẽ dồn về khi app chạy trực tiếp.</td></tr>';
     const sum = [...S.watch].map((s) => ({ s, c: S.label.get(s) })).filter((x) => x.c).sort((a, b) => Math.abs(b.c.sc) - Math.abs(a.c.sc));
@@ -1760,7 +1946,7 @@ const Whale = (() => {
   }
   // đánh dấu trên biểu đồ: lệnh lớn, cụm lệnh, thanh lý, tường lệnh
   function drawChart(ctx, g) {
-    const { cd, n, X, Y, mn, mx, padL, plotW, sym, i0 } = g, step = tfMs[$('tf').value], th = thr(sym);
+    const { cd, n, X, Y, mn, mx, padL, plotW, sym, i0 } = g, step = tfMs[chartTf()], th = thr(sym);
     const idx = (t) => { const k = Math.floor((t - cd.t[0]) / step); return Math.min(n, Math.max(0, k)); };
     for (const e of S.ev) {
       if (e.sym !== sym || !['BIG', 'CLUSTER', 'LIQ'].includes(e.type) || !e.price || e.price < mn || e.price > mx) continue;
@@ -2227,10 +2413,11 @@ const FUND = (() => {
 
   // Tải: chu kỳ funding đã điều chỉnh, danh sách cặp Spot, lịch sử funding các coin đáng chú ý
   async function load() {
+    if (activeMk === 'gfut') { F.spot = gateSpotSet; F.spotEx = 'gate'; render(); return; } // Gate: funding lấy từ danh sách hợp đồng
     if (activeMk !== 'fut' || F.loading) return; F.loading = true; render();
     try {
       if (!F.info.size) { try { for (const x of await getJSON('fut', '/fapi/v1/fundingInfo', 1)) F.info.set(x.symbol, { ih: +x.fundingIntervalHours || 8, cap: +x.adjustedFundingRateCap, floor: +x.adjustedFundingRateFloor }); } catch {} }
-      if (!F.spot) {
+      if (!F.spot || F.spotEx !== 'binance') { F.spot = null; F.spotEx = 'binance';
         for (const b of API.spot.bases) { try { const r = await fetch(b + '/api/v3/ticker/price'); if (r.ok) { F.spot = new Set((await r.json()).map((x) => x.symbol)); break; } } catch {} }
       }
       const cand = list().sort((a, b) => Math.abs(b.r) - Math.abs(a.r)).slice(0, 40).map((x) => x.sym);
@@ -2247,8 +2434,8 @@ const FUND = (() => {
   // Tính toán & đề xuất cho từng coin
   function calc(sym) {
     const e = extMap.get(sym), row = rows.get(sym); if (!e || e.funding == null || !row) return null;
-    const r = e.funding, inf = F.info.get(sym), h = F.hist.get(sym);
-    let ih = inf ? inf.ih : 8;
+    const gx = isGate(activeMk), r = e.funding, inf = gx ? null : F.info.get(sym), h = gx ? null : F.hist.get(sym);
+    let ih = inf ? inf.ih : extMap.get(sym)?.ih || 8;
     if (!inf && h && h.ts.length >= 2) { const d = (h.ts[h.ts.length - 1] - h.ts[h.ts.length - 2]) / 36e5; if (d >= 0.9 && d <= 8.1) ih = Math.round(d); }
     const perDay = r * 24 / ih, apr = perDay * 365, nft = e.nft || 0, left = nft - Date.now();
     const hr = h ? h.r : [], last = (k) => (hr.length ? hr.slice(-k).reduce((a, x) => a + x, 0) / Math.min(k, hr.length) : null);
@@ -2281,7 +2468,7 @@ const FUND = (() => {
   /* --- giao diện --- */
   function render() {
     if (!$('fdBody')) return;
-    if (activeMk !== 'fut') { $('fdSt').innerHTML = '<span class="y">Funding chỉ có trên Futures. Chọn thị trường Futures USDT-M rồi quét lại.</span>'; $('fdBody').innerHTML = ''; return; }
+    if (!isFutMk(activeMk)) { $('fdSt').innerHTML = '<span class="y">Funding chỉ có trên Futures. Chọn thị trường Futures USDT-M rồi quét lại.</span>'; $('fdBody').innerHTML = ''; return; }
     let L = list();
     if (!L.length) { $('fdSt').textContent = 'Đang chờ dữ liệu… (quét Futures để tải funding)'; return; }
     const f = F.filter;
@@ -2325,7 +2512,7 @@ const FUND = (() => {
   setInterval(() => {
     document.querySelectorAll('.fdc').forEach((el) => (el.textContent = cd(+el.dataset.t - Date.now())));
     const top = $('fdCd'); if (top) { const L = list(), nx = Math.min(...L.map((x) => x.nft).filter((t) => t > Date.now())); top.textContent = cd(nx - Date.now()); }
-    if (!$('notify').checked || activeMk !== 'fut') return;
+    if (!$('notify').checked || !isFutMk(activeMk)) return;
     const L = list().filter((x) => x.left > 0 && x.left <= C.alertMin * 6e4 && Math.abs(x.r) * 100 >= C.alertRate && !F.alerted.has(x.sym + x.nft));
     if (L.length) {
       L.forEach((x) => F.alerted.add(x.sym + x.nft));
@@ -2385,6 +2572,18 @@ $('withSpot').onchange = saveUI;
 for (const id of ['market', 'tf', 'limit', 'minVol']) $(id).onchange = () => { saveUI(); if (['market', 'tf', 'limit'].includes(id) && Live.isOn()) scan(); };
 $('auto').onchange = () => { saveUI(); clearTimeout(nextTimer); const m = +$('auto').value; if (m > 0 && !scanning) nextTimer = setTimeout(scan, m * 60000); };
 $('autostart').onchange = saveUI;
+// Khung thời gian riêng của biểu đồ
+$('chartTf').onchange = () => { saveUI(); ChartLive.stop(); if (CH.sym) { CHD.sym = null; showDetail(CH.sym); } };
+// Chọn sàn
+function syncExch() {
+  const g = $('exch').value === 'gate';
+  for (const sel of ['tf', 'chartTf']) for (const o of $(sel).options) { if (['2h', '3m'].includes(o.value)) o.disabled = g; }
+  if (g && ['2h', '3m'].includes($('tf').value)) $('tf').value = '4h';
+  if (g && ['2h', '3m'].includes($('chartTf').value)) $('chartTf').value = 'scan';
+  $('exName').textContent = g ? 'Gate' : 'Binance';
+}
+$('exch').onchange = () => { syncExch(); saveUI(); ChartLive.stop(); CH.sym = null; selected = null; scan(); };
+syncExch();
 $('whType').innerHTML = '<option value="">Mọi loại sự kiện</option>' + Object.entries(Whale.TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
 for (const id of ['whType', 'whSym', 'whMin']) $(id).oninput = () => Whale.renderPanel(); OC.init(); FUND.init();
 $('whCsv').onclick = () => Whale.csv(); $('whClear').onclick = (e) => Whale.clearAll(e.target);
