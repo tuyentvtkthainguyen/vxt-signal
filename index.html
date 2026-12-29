@@ -250,7 +250,7 @@ canvas{touch-action:pan-y}
       <label><input type="checkbox" id="ccFut"> Chỉ coin có Futures</label></div>
     <div id="ccSt" class="m" style="padding:6px 12px;font-size:12px"></div>
     <div class="tbl" style="max-height:60vh"><table id="ccTbl"><thead><tr><th>#</th><th>Coin</th><th>Top 10 ví</th><th>Trừ ví sàn & đốt</th><th>Số ví</th><th>Chain</th><th>24h %</th><th>KL 24h</th><th>Tín hiệu</th><th></th></tr></thead><tbody></tbody></table></div>
-    <p class="m" style="font-size:12px;padding:0 12px 8px"><b>Top 10 ví</b>: số liệu Binance Web3, gồm cả ví sàn và ví khóa token của dự án. <b>Trừ ví sàn & đốt</b>: app tự lọc từ danh sách ví thật, chỉ có với coin trên Ethereum (coin BNB/Base cần khóa Moralis); ví khóa/hợp đồng vẫn được tính. Coin có chain riêng (BTC, SOL, XRP…) hoặc coin mà nguồn cung nằm rải trên nhiều chain được bỏ qua vì tỷ lệ ví ở một chain không đại diện cho cả coin. Ít ví nắm giữ nghĩa là dễ bị kéo và xả mạnh cả hai chiều, <b>không phải tín hiệu Long</b>.</p></div>
+    <p class="m" style="font-size:12px;padding:0 12px 8px"><b>Top 10 ví</b>: số liệu Binance Web3, có thể gồm ví sàn, ví khóa token của dự án, hợp đồng staking và ví cầu nối. <b>Trừ ví sàn & đốt</b>: app tự lọc từ danh sách ví thật, chỉ có với coin trên Ethereum (coin BNB/Base cần khóa Moralis); ví khóa/hợp đồng vẫn được tính. Coin có chain riêng (BTC, SOL, XRP…) hoặc coin mà nguồn cung nằm rải trên nhiều chain được bỏ qua vì tỷ lệ ví ở một chain không đại diện cho cả coin. Ít ví nắm giữ nghĩa là dễ bị kéo và xả mạnh cả hai chiều, <b>không phải tín hiệu Long</b>.</p></div>
   <div class="ocPane" id="oc_flow" style="display:none">
     <div class="bar">Coin <select id="ocCoin"></select><button class="pri" id="ocFlowGo">Phân tích dòng tiền sàn</button><span id="ocFlowSt" class="m" style="font-size:12px"></span></div><div id="ocFlowOut"></div></div>
   <div class="ocPane" id="oc_hold" style="display:none">
@@ -2583,8 +2583,8 @@ $('cfgApply').onclick = () => {
 /* ---------- Mức tập trung ví: coin nào do ít ví nắm giữ (Binance Web3, công khai) ---------- */
 const CONC = (() => {
   const TTL = 24 * 36e5, NAMES = { 1: 'Ethereum', 56: 'BNB Chain', 8453: 'Base', CT_501: 'Solana' }, CG = { 1: 'ethereum', 56: 'binance-smart-chain', 8453: 'base' };
-  // Coin có chain riêng: token cùng tên trên BNB/Ethereum chỉ là bản bọc nên tỷ lệ ví không có ý nghĩa
-  const NATIVE = new Set('BTC ETH BNB SOL XRP ADA DOGE TRX LTC BCH BSV DOT AVAX ATOM NEAR FIL ETC XLM ALGO HBAR ICP APT SUI TON GRAM KAS XTZ EOS A ZEC DASH XMR INJ SEI TIA OSMO KAVA EGLD VET THETA FLOW ZIL IOTA NEO QTUM ONT ICX WAVES HYPE MON BERA S KSM DCR ZEN RVN IOST CKB STX MINA ROSE CELO ONE LUNA LUNC AR DYDX RUNE CFX SC DGB XEC POL INIT'.split(' '));
+  // Coin có chain riêng: token cùng tên trên BNB/Ethereum chỉ là bản bọc nên tỷ lệ ví không có ý nghĩa (kèm vài token bọc/stablecoin)
+  const NATIVE = new Set('BTC ETH BNB SOL XRP ADA DOGE TRX LTC BCH BSV DOT AVAX ATOM NEAR FIL ETC XLM ALGO HBAR ICP APT SUI TON GRAM KAS XTZ EOS A ZEC DASH XMR INJ SEI TIA OSMO KAVA EGLD VET THETA FLOW ZIL IOTA NEO QTUM ONT ICX WAVES HYPE MON BERA S KSM DCR ZEN RVN IOST CKB STX MINA ROSE CELO ONE LUNA LUNC AR DYDX RUNE CFX SC DGB XEC POL INIT WAXP IOTX CHZ FLUX DUSK STRK TAO XPL BNSOL WBETH WBTC KGST'.split(' '));
   const F = Object.assign({ min: 60, vol: 0, fut: false }, LS.get('concF', {}));
   const D = new Map(Object.entries(LS.get('conc2', {}))); let busy = false, queue = [], st = '';
   const bare = (sym) => { const b = (universe.get(sym) || meta.get(sym))?.base || sym.replace(/USDT$/, ''), m = b.match(/^(1000000|1000|1M)(?=[A-Z])/); return m ? [b.slice(m[0].length), m[0] === '1000' ? 1000 : 1e6] : [b, 1]; };
