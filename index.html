@@ -250,7 +250,7 @@ canvas{touch-action:pan-y}
       <label><input type="checkbox" id="ccFut"> Chỉ coin có Futures</label></div>
     <div id="ccSt" class="m" style="padding:6px 12px;font-size:12px"></div>
     <div class="tbl" style="max-height:60vh"><table id="ccTbl"><thead><tr><th>#</th><th>Coin</th><th>Top 10 ví</th><th>Trừ ví sàn & đốt</th><th>Số ví</th><th>Chain</th><th>24h %</th><th>KL 24h</th><th>Tín hiệu</th><th></th></tr></thead><tbody></tbody></table></div>
-    <p class="m" style="font-size:12px;padding:0 12px 8px"><b>Top 10 ví</b>: số liệu Binance Web3, gồm cả ví sàn, ví khóa token của dự án và có thể cả ví đốt. <b>Trừ ví sàn & đốt</b>: app tự lọc từ danh sách ví thật, chỉ có với coin trên Ethereum (coin BNB/Base cần khóa Moralis); ví khóa/hợp đồng vẫn được tính. Coin chạy trên chain riêng (BTC, SOL, XRP…) không có số liệu này. Ít ví nắm giữ nghĩa là dễ bị kéo và xả mạnh cả hai chiều, <b>không phải tín hiệu Long</b>.</p></div>
+    <p class="m" style="font-size:12px;padding:0 12px 8px"><b>Top 10 ví</b>: số liệu Binance Web3, gồm cả ví sàn và ví khóa token của dự án. <b>Trừ ví sàn & đốt</b>: app tự lọc từ danh sách ví thật, chỉ có với coin trên Ethereum (coin BNB/Base cần khóa Moralis); ví khóa/hợp đồng vẫn được tính. Coin có chain riêng (BTC, SOL, XRP…) hoặc coin mà nguồn cung nằm rải trên nhiều chain được bỏ qua vì tỷ lệ ví ở một chain không đại diện cho cả coin. Ít ví nắm giữ nghĩa là dễ bị kéo và xả mạnh cả hai chiều, <b>không phải tín hiệu Long</b>.</p></div>
   <div class="ocPane" id="oc_flow" style="display:none">
     <div class="bar">Coin <select id="ocCoin"></select><button class="pri" id="ocFlowGo">Phân tích dòng tiền sàn</button><span id="ocFlowSt" class="m" style="font-size:12px"></span></div><div id="ocFlowOut"></div></div>
   <div class="ocPane" id="oc_hold" style="display:none">
@@ -2586,7 +2586,7 @@ const CONC = (() => {
   // Coin có chain riêng: token cùng tên trên BNB/Ethereum chỉ là bản bọc nên tỷ lệ ví không có ý nghĩa
   const NATIVE = new Set('BTC ETH BNB SOL XRP ADA DOGE TRX LTC BCH BSV DOT AVAX ATOM NEAR FIL ETC XLM ALGO HBAR ICP APT SUI TON GRAM KAS XTZ EOS A ZEC DASH XMR INJ SEI TIA OSMO KAVA EGLD VET THETA FLOW ZIL IOTA NEO QTUM ONT ICX WAVES HYPE MON BERA S KSM DCR ZEN RVN IOST CKB STX MINA ROSE CELO ONE LUNA LUNC AR DYDX RUNE CFX SC DGB XEC POL INIT'.split(' '));
   const F = Object.assign({ min: 60, vol: 0, fut: false }, LS.get('concF', {}));
-  const D = new Map(Object.entries(LS.get('conc', {}))); let busy = false, queue = [], st = '';
+  const D = new Map(Object.entries(LS.get('conc2', {}))); let busy = false, queue = [], st = '';
   const bare = (sym) => { const b = (universe.get(sym) || meta.get(sym))?.base || sym.replace(/USDT$/, ''), m = b.match(/^(1000000|1000|1M)(?=[A-Z])/); return m ? [b.slice(m[0].length), m[0] === '1000' ? 1000 : 1e6] : [b, 1]; };
   const get = (sym) => D.get(sym), best = (x) => (x ? x.clean ?? x.top : null);
   const val = (sym) => best(D.get(sym)) ?? -1;
@@ -2600,18 +2600,28 @@ const CONC = (() => {
     const [b, mul] = bare(sym), p = px / mul;
     return list.filter((t) => String(t.symbol).toUpperCase() === b.toUpperCase() && NAMES[t.chainId] && !/peg|wrapped|tokenized|ondo|xstock|bstock/i.test(t.name || '')
       && +t.price > 0 && p > 0 && Math.abs(Math.log(+t.price / p)) < 0.15) // khớp cả mã lẫn giá (±15%) để không nhầm token trùng tên
-      .sort((a, c) => (+c.liquidity || 0) - (+a.liquidity || 0))[0];
+      .sort((a, c) => (+c.liquidity || 0) - (+a.liquidity || 0)).slice(0, 4);
+  }
+  const W3 = 'https://web3.binance.com/bapi/defi/';
+  async function w3(path) { const r = await fetch(W3 + path); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(); if (j.code !== '000000') throw new Error(j.message || 'mã lỗi ' + j.code); return j.data; }
+  // Token cầu nối: chain này chỉ giữ một phần nhỏ nguồn cung → tỷ lệ ví không đại diện cho coin
+  function isMain(d) {
+    const s = +d.totalSupply, circ = +d.allChainCirculatingSupply, max = +d.allChainMaxSupply;
+    if (!(s > 0) || !(circ > 0 || max > 0)) return false;
+    return (circ > 0 && s >= 0.9 * circ) || (max > 0 && s >= 0.5 * max);
   }
   async function one(sym) {
     const [b] = bare(sym), px = rows.get(sym)?.price || (universe.get(sym) || meta.get(sym))?.price;
-    const r = await fetch(`https://web3.binance.com/bapi/defi/v5/public/wallet-direct/buw/wallet/market/token/search?keyword=${encodeURIComponent(b)}&chainIds=1,56,8453,CT_501`);
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const j = await r.json(); if (j.code !== '000000') throw new Error(j.message || 'mã lỗi ' + j.code);
-    const t = pick(j.data || [], sym, px), top = t ? num(t.holdersTop10Percent) : null;
+    const list = pick(await w3(`v5/public/wallet-direct/buw/wallet/market/token/search?keyword=${encodeURIComponent(b)}&chainIds=1,56,8453,CT_501`) || [], sym, px);
+    let t = null, top = null;
+    for (const c of list) {
+      const d = await w3(`v4/public/wallet-direct/buw/wallet/market/token/dynamic/info?chainId=${c.chainId}&contractAddress=${c.contractAddress}`);
+      if (d && isMain(d)) { t = c; top = num(d.top10HoldersPercentage) ?? num(c.holdersTop10Percent); break; }
+    }
     const old = D.get(sym), ok = top > 0 && top <= 100;
     D.set(sym, { t: Date.now(), top: ok ? top : null, n: t ? +t.holders || 0 : 0, c: t?.chainId, a: t?.contractAddress, ...(ok && old && old.a === t.contractAddress && old.clean != null ? { clean: old.clean, cex: old.cex, burn: old.burn } : {}) });
   }
-  const save = () => LS.set('conc', Object.fromEntries(D));
+  const save = () => LS.set('conc2', Object.fromEntries(D));
   const setSt = (s) => { st = s; const e = $('ccSt'); if (e) e.innerHTML = s; };
   let paintT = 0; const paint = (now) => { if (!now && Date.now() - paintT < 2500) return; paintT = Date.now(); render(); renderTable(); };
   async function run(syms) {
