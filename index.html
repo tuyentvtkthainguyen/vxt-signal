@@ -2627,14 +2627,15 @@ const CONC = (() => {
   async function run(syms) {
     const need = syms.filter((s) => !NATIVE.has(bare(s)[0]) && !(D.get(s) && Date.now() - D.get(s).t < TTL));
     for (const s of need) if (!queue.includes(s)) queue.push(s);
-    if (busy) return; if (!queue.length) { summary(); paint(true); return; }
+    if (busy) return;
     busy = true; $('ccAll').disabled = true; let done = 0, err = 0, streak = 0, last = '';
     const w = async () => { while (queue.length) { const s = queue.shift(); try { await one(s); streak = 0; } catch (e) { err++; last = e.message; if (++streak >= 8) queue = []; } done++; if (done % 5 === 0) setSt(`Đang quét ví… ${done}/${done + queue.length} coin`); paint(); await sleep(350); } };
     await Promise.all([w(), w(), w()]); save();
     // lọc ví sàn & ví đốt cho các coin tập trung nhất
-    const deep = [...D].filter(([s, x]) => x.top >= 40 && x.clean == null && (x.c === '1' || (OC.hasMoralis() && CG[x.c])) && universe.has(s)).sort((a, b) => universe.get(b[0]).qv - universe.get(a[0]).qv).slice(0, 40); // ưu tiên coin thanh khoản cao
-    let k = 0, miss = 0; for (const [, x] of deep) { setSt(`Đang lọc ví sàn & ví đốt… ${++k}/${deep.length} coin`); try { const r = await OC.cleanTop(CG[x.c], x.a); if (r.clean > 0 && r.clean <= 100) Object.assign(x, r); else miss++; } catch { miss++; } paint(); if (x.c === '1' && !OC.hasMoralis()) await sleep(2100); } // Ethplorer miễn phí: ~30 lượt/phút
-    save(); busy = false; $('ccAll').disabled = false; summary(err ? ` · <span class="r">${err} coin lỗi (${last.replace(/</g, '')})</span>` : miss ? ` · ${miss} coin chưa lọc được ví sàn, bấm quét lại sau` : ''); paint(true);
+    const deep = [...D].filter(([s, x]) => x.top >= 40 && x.clean == null && !(Date.now() - x.ct < 36e5) && (x.c === '1' || (OC.hasMoralis() && CG[x.c])) && universe.has(s)).sort((a, b) => universe.get(b[0]).qv - universe.get(a[0]).qv).slice(0, 40); // ưu tiên coin thanh khoản cao
+    let k = 0, miss = 0; for (const [, x] of deep) { x.ct = Date.now(); // coin lọc hỏng: 1 giờ sau mới thử lại
+      setSt(`Đang lọc ví sàn & ví đốt… ${++k}/${deep.length} coin`); try { const r = await OC.cleanTop(CG[x.c], x.a); if (r.clean > 0 && r.clean <= 100) Object.assign(x, r); else miss++; } catch { miss++; } paint(); if (x.c === '1' && !OC.hasMoralis()) await sleep(2100); } // Ethplorer miễn phí: ~30 lượt/phút
+    save(); busy = false; $('ccAll').disabled = false; summary(err ? ` · <span class="r">${err} coin lỗi (${last.replace(/</g, '')})</span>` : miss ? ` · ${miss} coin chưa lọc được ví sàn, sẽ thử lại sau 1 giờ` : ''); paint(true);
     if (queue.length) run([]);
   }
   function summary(x = '') { const have = [...D].filter(([s, v]) => v.top != null && universe.has(s)).length; setSt(`Có số liệu ví của ${have}/${universe.size} coin · lưu 24 giờ trên máy này${x}`); }
