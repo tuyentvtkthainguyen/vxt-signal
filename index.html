@@ -160,7 +160,7 @@ canvas{touch-action:pan-y}
     <div class="bar">
       <input id="search" placeholder="Tìm coin… (vd: BTC)" style="width:160px">
       <label><input type="checkbox" id="onlyGood"> Chỉ coin backtest tốt (PF ≥ 1.2, ≥ 5 lệnh)</label>
-      <select id="mSort" class="monly"><option value="prio">Sắp xếp: Ưu tiên</option><option value="nxP">🎯 Xác suất vào</option><option value="score">Điểm VTS</option><option value="pump">Bơm MM</option><option value="dump">Rủi ro xả</option><option value="whale">🦈 Cá mập</option><option value="chg">24h %</option><option value="qv">Khối lượng</option></select>
+      <select id="mSort" class="monly"><option value="prio">Sắp xếp: Ưu tiên</option><option value="nxP">🎯 Xác suất vào</option><option value="score">Điểm VTS</option><option value="pump">Bơm MM</option><option value="dump">Rủi ro xả</option><option value="whale">🦈 Cá mập</option><option value="chg">24h %</option><option value="qv">Khối lượng</option><option value="conc">👛 Tập trung ví</option></select>
     </div>
     <div class="tbl" id="tblWrap"><table id="tbl"><thead></thead><tbody></tbody></table></div><div id="cards"></div>
   </section>
@@ -235,7 +235,7 @@ canvas{touch-action:pan-y}
 <section class="card" id="ocCard" data-v="oc" style="margin:0 10px 10px">
   <div class="bar"><b class="y">👛 Ví on-chain</b>
     <div id="ocTabs" style="display:flex;gap:6px;flex-wrap:wrap">
-      <span class="tab on" data-t="wallet">Tra ví</span><span class="tab" data-t="pins">📌 Ví đã ghim</span><span class="tab" data-t="flow">Dòng tiền sàn</span><span class="tab" data-t="hold">Ví nắm giữ lớn</span><span class="tab" data-t="cfg">⚙ Cài đặt on-chain</span></div></div>
+      <span class="tab on" data-t="wallet">Tra ví</span><span class="tab" data-t="pins">📌 Ví đã ghim</span><span class="tab" data-t="conc">🏆 Coin ít ví nắm giữ</span><span class="tab" data-t="flow">Dòng tiền sàn</span><span class="tab" data-t="hold">Ví nắm giữ lớn</span><span class="tab" data-t="cfg">⚙ Cài đặt on-chain</span></div></div>
   <div class="ocPane" id="oc_wallet">
     <div class="bar"><input id="ocAddr" placeholder="Dán địa chỉ ví (0x… hoặc ví Solana)" style="flex:1;min-width:260px"><select id="ocChain"></select><button class="pri" id="ocGo">Tra cứu</button><button id="ocPinBtn">📌 Ghim ví</button></div>
     <div id="ocWalSt" style="padding:6px 12px;font-size:12px" class="m">Nhập địa chỉ ví để xem tài sản và giao dịch. Bấm vào bất kỳ địa chỉ nào trong app để tra nhanh.</div><div id="ocWalOut"></div></div>
@@ -243,6 +243,14 @@ canvas{touch-action:pan-y}
     <div class="tbl" style="max-height:300px"><table id="ocWList"><thead><tr><th>Ví</th><th>Chain</th><th>Ghi chú</th><th>Giao dịch gần nhất</th><th>Kiểm tra lúc</th><th></th></tr></thead><tbody></tbody></table></div>
     <h3>Biến động của ví đã ghim</h3><div id="ocWEv" style="padding:4px 12px 10px;font-size:12px;max-height:240px;overflow:auto"></div>
     <p class="m" style="font-size:12px;padding:0 12px 8px">Khi bật ⚡ Trực tiếp, app tự kiểm tra các ví đã ghim (mỗi ví khoảng 3 phút/lần), báo khi ví nhận/gửi lượng lớn; chuyển lên ví sàn được đánh dấu đỏ (có thể sắp bán).</p></div>
+  <div class="ocPane" id="oc_conc" style="display:none">
+    <div class="bar"><button class="pri" id="ccAll">Quét ví toàn sàn</button>
+      <label>Top 10 ví ≥ % <input id="ccMin" type="number" step="5" min="0" max="100" style="width:64px"></label>
+      <label>KL 24h ≥ <input id="ccVol" type="number" step="0.5" min="0" style="width:64px"> tr USDT</label>
+      <label><input type="checkbox" id="ccFut"> Chỉ coin có Futures</label></div>
+    <div id="ccSt" class="m" style="padding:6px 12px;font-size:12px"></div>
+    <div class="tbl" style="max-height:60vh"><table id="ccTbl"><thead><tr><th>#</th><th>Coin</th><th>Top 10 ví</th><th>Trừ ví sàn & đốt</th><th>Số ví</th><th>Chain</th><th>24h %</th><th>KL 24h</th><th>Tín hiệu</th><th></th></tr></thead><tbody></tbody></table></div>
+    <p class="m" style="font-size:12px;padding:0 12px 8px"><b>Top 10 ví</b>: số liệu Binance Web3, gồm cả ví sàn, ví khóa token của dự án và có thể cả ví đốt. <b>Trừ ví sàn & đốt</b>: app tự lọc từ danh sách ví thật, chỉ có với coin trên Ethereum (coin BNB/Base cần khóa Moralis); ví khóa/hợp đồng vẫn được tính. Coin chạy trên chain riêng (BTC, SOL, XRP…) không có số liệu này. Ít ví nắm giữ nghĩa là dễ bị kéo và xả mạnh cả hai chiều, <b>không phải tín hiệu Long</b>.</p></div>
   <div class="ocPane" id="oc_flow" style="display:none">
     <div class="bar">Coin <select id="ocCoin"></select><button class="pri" id="ocFlowGo">Phân tích dòng tiền sàn</button><span id="ocFlowSt" class="m" style="font-size:12px"></span></div><div id="ocFlowOut"></div></div>
   <div class="ocPane" id="oc_hold" style="display:none">
@@ -753,7 +761,7 @@ if (uiSaved.auto == null) $('auto').value = '30';
 const saveUI = () => LS.set('ui', { exch: $('exch').value, chartTf: $('chartTf').value, market: $('market').value, tf: $('tf').value, limit: $('limit').value, minVol: $('minVol').value, auto: $('auto').value, notify: $('notify').checked, live: $('live').checked, autostart: $('autostart').checked, wake: $('wake').checked, withSpot: $('withSpot').checked, v: 2 });
 
 /* ---------- API Binance (dữ liệu công khai) ---------- */
-const STABLE = new Set(['USDC', 'FDUSD', 'TUSD', 'BUSD', 'DAI', 'USDP', 'EUR', 'AEUR', 'EURI', 'USDE', 'XUSD', 'BFUSD', 'USD1', 'PAXG', 'GBP', 'TRY', 'BRL']);
+const STABLE = new Set(['USDC', 'FDUSD', 'TUSD', 'BUSD', 'DAI', 'USDP', 'EUR', 'AEUR', 'EURI', 'USDE', 'XUSD', 'BFUSD', 'USD1', 'RLUSD', 'RWUSD', 'U', 'PAXG', 'GBP', 'TRY', 'BRL']);
 const API = {
   fut: { bases: ['https://fapi.binance.com'], info: '/fapi/v1/exchangeInfo', wInfo: 1, tick: '/fapi/v1/ticker/24hr', wTick: 40, kl: '/fapi/v1/klines', cap: 1900,
     kw: (n) => (n < 100 ? 1 : n < 500 ? 2 : n <= 1000 ? 5 : 10), maxLimit: 1500 },
@@ -825,6 +833,7 @@ const pct = (x) => ($('progBar').style.width = (x * 100).toFixed(1) + '%');
 
 function decimalsOf(tick) { const s = String(+tick); return s.includes('e-') ? +s.split('e-')[1] : (s.split('.')[1] || '').length; }
 function fp(sym, p) {
+  if (p <= 0) return '–'; // mục tiêu Short tính theo R có thể âm khi SL quá rộng: không hiển thị giá vô nghĩa
   if (p == null || isNaN(p)) return '–';
   const d = meta.get(sym)?.dec;
   if (d != null) return p.toFixed(Math.min(d, 10));
@@ -1061,6 +1070,7 @@ async function scan() {
     if (fresh.length && $('notify').checked) alertNew(fresh);
     if ($('live').checked && !stopFlag) { Live.start(mk, tf); if (isGate(mk)) Whale.stop(); else Whale.start(mk); }
     if ((mk === 'fut' || mk === 'gfut') && !stopFlag) FUND.load(); else FUND.render();
+    if (!stopFlag) CONC.run([...meta.keys()]);
   } catch (e) {
     setStatus('Lỗi: ' + e.message);
   } finally {
@@ -1097,6 +1107,7 @@ const COLS = [
   { k: 'pump', l: 'Bơm MM', v: (r) => r.pump ?? -1, h: (r) => mmCell(r) },
   { k: 'dump', l: 'Rủi ro xả', v: (r) => r.dump ?? -1, h: (r) => (r.dump == null ? '–' : `<span class="${r.dump >= 50 ? 'r' : r.dump >= 30 ? 'y' : 'm'}">${r.dump.toFixed(0)}</span>`) },
   { k: 'whale', l: '🦈 Cá mập 60p', v: (r) => (r.wh ? r.wh.sc : -999), h: (r) => Whale.cell(r) },
+  { k: 'conc', l: '👛 Top 10 ví', v: (r) => CONC.val(r.sym), h: (r) => CONC.cell(r.sym) },
   { k: 'price', l: 'Giá', v: (r) => r.price, h: (r) => `<span class="${r.tick > 0 ? 'g' : r.tick < 0 ? 'r' : ''}" style="${Date.now() - (r.tickT || 0) < 1500 ? 'font-weight:700' : ''}">${fp(r.sym, r.price)}</span>` },
   { k: 'chg', l: '24h %', v: (r) => r.chg, h: (r) => `<span class="${r.chg >= 0 ? 'g' : 'r'}">${f1(r.chg, 2)}</span>` },
   { k: 'qv', l: 'KL 24h', v: (r) => r.qv, h: (r) => fv(r.qv) },
@@ -1146,6 +1157,7 @@ const TABS = [
   ['whale', '🦈 Cá mập', (r) => r.wh && r.wh.lb !== 'Trung tính'],
   ['mm', '🐋 Nghi MM gom/bơm', (r) => ['Dấu hiệu gom', 'Chuẩn bị bơm', 'Đang bơm'].includes(r.phase)],
   ['dump', '⚠ Rủi ro xả', (r) => r.phase === 'Rủi ro xả'],
+  ['conc', '👛 Ít ví nắm giữ', (r) => CONC.val(r.sym) >= CONC.min()],
 ];
 function renderTable() {
   const all = [...rows.values()], q = $('search').value.trim().toUpperCase(), good = $('onlyGood').checked;
@@ -1172,7 +1184,7 @@ function renderCards(list) {
   $('cards').innerHTML = list.slice(0, 150).map((r) => `<div class="mc ${r.sym === selected ? 'sel' : ''} ${r.fresh ? 'fresh' : ''}" data-s="${r.sym}">
     <div class="r1"><b>${r.base}</b>${sigCell(r)}<span class="px">${H('price', r)}</span>${H('chg', r)}<span class="m">%</span></div>
     <div class="r2"><span>VTS ${scoreCell(r.score)}</span><span>🎯 ${nxCell(r)}</span></div>
-    <div class="r2"><span>MM ${mmCell(r)}</span><span>Xả ${H('dump', r)}</span><span>🦈 ${Whale.cell(r)}</span></div>
+    <div class="r2"><span>MM ${mmCell(r)}</span><span>Xả ${H('dump', r)}</span><span>🦈 ${Whale.cell(r)}</span><span>👛 ${CONC.cell(r.sym)}</span></div>
     ${r.entry ? `<div class="r3"><span>${r.status === 'WAIT' ? 'Chờ ' + (r.planDir > 0 ? 'Long' : 'Short') : 'Vào'} ${fp(r.sym, r.entry)}</span><span class="r">SL ${fp(r.sym, r.sl)}</span><span class="g">TP1 ${fp(r.sym, r.tp1)}</span><span class="g">TP2 ${fp(r.sym, r.tp2)}</span>${r.pnl != null ? `<span class="${r.pnl >= 0 ? 'g' : 'r'}">${f1(r.pnl, 2)}%</span>` : ''}</div>` : ''}
   </div>`).join('') + (list.length > 150 ? `<div class="m" style="text-align:center;padding:8px">Hiện 150/${list.length} coin – dùng ô tìm kiếm hoặc tab lọc để thu hẹp.</div>` : '')
     || `<div class="m" style="text-align:center;padding:20px">${rows.size ? 'Không có coin phù hợp bộ lọc.' : 'Đang tải dữ liệu…'}${forceBtn()}</div>`;
@@ -1190,7 +1202,7 @@ window.setView = setView;
 $('bnav').onclick = (e) => { const a = e.target.closest('a[data-go]'); if (a) setView(a.dataset.go); };
 $('btnMenu').onclick = () => $('ctl').classList.toggle('open');
 setView('list');
-$('tabs').onclick = (e) => { const t = e.target.closest('.tab'); if (t) { tab = t.dataset.t; renderTable(); } };
+$('tabs').onclick = (e) => { const t = e.target.closest('.tab'); if (t) { tab = t.dataset.t; if (tab === 'conc') { sortKey = 'conc'; sortDir = -1; $('mSort').value = 'conc'; } renderTable(); } };
 $('tbl').tHead.onclick = (e) => { const th = e.target.closest('th'); if (!th) return; const k = th.dataset.k; if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = k === 'sym' ? 1 : -1; } renderTable(); };
 $('tbl').tBodies[0].onclick = (e) => { const tr = e.target.closest('tr[data-s]'); if (tr) { showDetail(tr.dataset.s); renderTable(); } };
 $('search').oninput = renderTable; $('onlyGood').onchange = renderTable;
@@ -1242,6 +1254,7 @@ function showDetail(sym, keepView) {
     ['Rủi ro tới SL', f1(Math.abs(r.entry - r.sl) / r.entry * 100, 2) + '%']);
   items.push(['Lệnh backtest', st.n], ['Tỷ lệ thắng', isNaN(st.win) ? '–' : f1(st.win * 100, 0) + '%'], ['Profit factor', f1(st.pf, 2)],
     ['Tổng R / TB R', `${f1(st.totalR, 1)} / ${f1(st.avgR, 2)}`], ['Sụt giảm tối đa', f1(st.maxDD, 1) + 'R']);
+  const cc = CONC.get(sym); if (cc && cc.top != null) items.push(['👛 Top 10 ví nắm', CONC.cell(sym)], ['Số ví nắm giữ', cc.n.toLocaleString('vi-VN') + ' · ' + CONC.chain(cc.c)]);
   $('dInfo').innerHTML = items.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   const P = c.a.plans, side = (r.score || 0) >= 0 ? 1 : -1;
   $('pTbl').tBodies[0].innerHTML = P.sort((a, b) => (b.dir === side) - (a.dir === side) || b.dir - a.dir).map((p) => `<tr${p.dir === side ? ' style="background:#17202c"' : ''}>
@@ -2027,6 +2040,7 @@ AC5RDfQFmDS1deWZos921JfqscXdByf8BKHs5ACWjtW2,Bybit (Solana)`;
   const key = (a) => (a && a.startsWith('0x') ? a.toLowerCase() : a);
   const labelOf = (a) => labels.get(key(a));
   const isCex = (a) => !!labelOf(a)?.cex;
+  const isBurn = (a) => /^0x0{36}(0000|dead)$/i.test(a || '') || /^0x0{39}1$/.test(a || '') || a === '1nc1nerator11111111111111111111111111111111';
 
   /* --- tiện ích --- */
   const mkQ = (gap) => { let last = 0, chain = Promise.resolve(); return (fn) => { const p = chain.then(async () => { const w = last + gap - Date.now(); if (w > 0) await sleep(w); last = Date.now(); return fn(); }); chain = p.catch(() => {}); return p; }; };
@@ -2263,7 +2277,7 @@ AC5RDfQFmDS1deWZos921JfqscXdByf8BKHs5ACWjtW2,Bybit (Solana)`;
           text: `Ví top #${x.rank} ${x.label ? x.label.name : short(x.a)} ${x.chg > 0 ? 'TĂNG' : 'GIẢM'} ${Math.abs(x.chgPct).toFixed(2)}% nguồn cung (${fa(Math.abs(x.chg))} ${base}) từ ${fmtT(prev.t)} · ${CHAINS[chain].name}` });
     });
     LS.set(snapK, { t: now, m: Object.fromEntries(h.list.map((x) => [key(x.a), x.bal])) });
-    const noCex = h.list.filter((x) => !x.label?.cex && !x.contract);
+    const noCex = h.list.filter((x) => !x.label?.cex && !x.contract && !isBurn(x.a));
     const top = (k) => noCex.slice(0, k).reduce((a, x) => a + (x.pct || 0), 0);
     const r = { t: now, chain, p, info, ...h, sup, prevT: prev?.t, top10: top(10), top20: top(20), cexPct: h.list.filter((x) => x.label?.cex).reduce((a, x) => a + (x.pct || 0), 0) };
     S.hold.set(sym + '|' + chain, r); return r;
@@ -2319,7 +2333,7 @@ AC5RDfQFmDS1deWZos921JfqscXdByf8BKHs5ACWjtW2,Bybit (Solana)`;
     const base = r.info.sym, risk = r.top10 >= 60 ? ['Rất cao', 'r'] : r.top10 >= 40 ? ['Cao', 'r'] : r.top10 >= 20 ? ['Trung bình', 'y'] : ['Thấp', 'g'];
     $('ocHoldOut').innerHTML = `<div class="info">
       <div><span>Chain · nguồn</span><b style="font-size:12px">${CHAINS[r.chain].name} · ${esc(r.src)}</b></div>
-      <div><span>Top 10 ví (trừ sàn & hợp đồng)</span><b class="${risk[1]}">${f1(r.top10, 1)}%</b></div>
+      <div><span>Top 10 ví (trừ sàn, hợp đồng, ví đốt)</span><b class="${risk[1]}">${f1(r.top10, 1)}%</b></div>
       <div><span>Top 20 ví (trừ sàn)</span><b>${f1(r.top20, 1)}%</b></div>
       <div><span>Đang nằm trên sàn</span><b class="y">${f1(r.cexPct, 1)}%</b></div>
       <div><span>Mức tập trung / dễ bị điều khiển</span><b class="${risk[1]}">${risk[0]}</b></div>
@@ -2370,7 +2384,7 @@ AC5RDfQFmDS1deWZos921JfqscXdByf8BKHs5ACWjtW2,Bybit (Solana)`;
     if (window.matchMedia('(max-width: 760px)').matches) window.setView('oc'); else $('ocCard').scrollIntoView({ behavior: 'smooth' }); runFlows().then(runHolders);
   }
   function init() {
-    $('ocTabs').onclick = (e) => { const t = e.target.closest('.tab'); if (t) { ocTab(t.dataset.t); if (t.dataset.t !== 'wallet' && t.dataset.t !== 'pins' && t.dataset.t !== 'cfg') coinOpts(); } };
+    $('ocTabs').onclick = (e) => { const t = e.target.closest('.tab'); if (t) { ocTab(t.dataset.t); if (t.dataset.t !== 'wallet' && t.dataset.t !== 'pins' && t.dataset.t !== 'cfg') coinOpts(); if (t.dataset.t === 'conc') CONC.render(); } };
     $('ocChain').innerHTML = chainOpts('', true);
     $('ocGo').onclick = () => lookup($('ocAddr').value, $('ocChain').value);
     $('ocAddr').onkeydown = (e) => { if (e.key === 'Enter') $('ocGo').click(); };
@@ -2398,7 +2412,19 @@ AC5RDfQFmDS1deWZos921JfqscXdByf8BKHs5ACWjtW2,Bybit (Solana)`;
       for (const s of set) { try { await analyzeFlows(s, true); if ($('ocCoin').value === s) renderFlows(s); } catch {} }
     }, 600000));
   }
-  return { init, openCoin, lookup, addWallet, labelOf };
+  // Mở thẳng danh sách ví nắm giữ của một coin (kể cả coin chưa nằm trong bảng quét)
+  function openHold(sym) {
+    coinOpts(); const el = $('ocCoin'); if (![...el.options].some((o) => o.value === sym)) el.add(new Option(sym.replace(/USDT$/, ''), sym));
+    el.value = sym; $('ocHChain').innerHTML = ''; ocTab('hold'); $('ocHoldOut').innerHTML = ''; if (isM()) window.setView('oc'); return runHolders();
+  }
+  // Top 10 ví sau khi bỏ ví sàn đã biết và ví đốt; tính trên lượng cung chưa đốt
+  async function cleanTop(chain, addr) {
+    const h = await holders(chain, { addr, dec: 18 }), sum = (f) => h.list.filter(f).reduce((a, x) => a + (x.pct || 0), 0);
+    const burn = sum((x) => isBurn(x.a)), cex = sum((x) => isCex(x.a));
+    const top = h.list.filter((x) => !isBurn(x.a) && !isCex(x.a)).slice(0, 10).reduce((a, x) => a + (x.pct || 0), 0);
+    return { burn, cex, clean: burn < 99 ? top / (100 - burn) * 100 : null };
+  }
+  return { init, openCoin, openHold, cleanTop, lookup, addWallet, labelOf, tab: ocTab, hasMoralis: () => !!K.moralis };
 })();
 
 
@@ -2554,11 +2580,76 @@ $('cfgApply').onclick = () => {
   renderTable(); if (selected) showDetail(selected, true); setStatus('Đã tính lại với thông số mới.');
 };
 
+/* ---------- Mức tập trung ví: coin nào do ít ví nắm giữ (Binance Web3, công khai) ---------- */
+const CONC = (() => {
+  const TTL = 24 * 36e5, NAMES = { 1: 'Ethereum', 56: 'BNB Chain', 8453: 'Base', CT_501: 'Solana' }, CG = { 1: 'ethereum', 56: 'binance-smart-chain', 8453: 'base' };
+  // Coin có chain riêng: token cùng tên trên BNB/Ethereum chỉ là bản bọc nên tỷ lệ ví không có ý nghĩa
+  const NATIVE = new Set('BTC ETH BNB SOL XRP ADA DOGE TRX LTC BCH BSV DOT AVAX ATOM NEAR FIL ETC XLM ALGO HBAR ICP APT SUI TON GRAM KAS XTZ EOS A ZEC DASH XMR INJ SEI TIA OSMO KAVA EGLD VET THETA FLOW ZIL IOTA NEO QTUM ONT ICX WAVES HYPE MON BERA S KSM DCR ZEN RVN IOST CKB STX MINA ROSE CELO ONE LUNA LUNC AR DYDX RUNE CFX SC DGB XEC POL INIT'.split(' '));
+  const F = Object.assign({ min: 60, vol: 0, fut: false }, LS.get('concF', {}));
+  const D = new Map(Object.entries(LS.get('conc', {}))); let busy = false, queue = [], st = '';
+  const bare = (sym) => { const b = (universe.get(sym) || meta.get(sym))?.base || sym.replace(/USDT$/, ''), m = b.match(/^(1000000|1000|1M)(?=[A-Z])/); return m ? [b.slice(m[0].length), m[0] === '1000' ? 1000 : 1e6] : [b, 1]; };
+  const get = (sym) => D.get(sym), best = (x) => (x ? x.clean ?? x.top : null);
+  const val = (sym) => best(D.get(sym)) ?? -1;
+  const cls = (v) => (v >= 80 ? 'r' : v >= F.min ? 'y' : 'm');
+  function cell(sym) {
+    const x = D.get(sym), v = best(x); if (v == null) return '<span class="m">–</span>';
+    return `<b class="${cls(v)}" title="Top 10 ví: ${f1(x.top, 1)}%${x.clean != null ? ` · trừ ví sàn & đốt: ${f1(x.clean, 1)}%` : ' (gồm cả ví sàn/ví khóa)'} · ${x.n.toLocaleString('vi-VN')} ví · ${NAMES[x.c] || ''}">${f1(v, 0)}%${x.clean != null ? '' : '*'}</b>`;
+  }
+  const num = (x) => (x == null || x === '' ? null : +x);
+  function pick(list, sym, px) {
+    const [b, mul] = bare(sym), p = px / mul;
+    return list.filter((t) => String(t.symbol).toUpperCase() === b.toUpperCase() && NAMES[t.chainId] && !/peg|wrapped|tokenized|ondo|xstock|bstock/i.test(t.name || '')
+      && +t.price > 0 && p > 0 && Math.abs(Math.log(+t.price / p)) < 0.15) // khớp cả mã lẫn giá (±15%) để không nhầm token trùng tên
+      .sort((a, c) => (+c.liquidity || 0) - (+a.liquidity || 0))[0];
+  }
+  async function one(sym) {
+    const [b] = bare(sym), px = rows.get(sym)?.price || (universe.get(sym) || meta.get(sym))?.price;
+    const r = await fetch(`https://web3.binance.com/bapi/defi/v5/public/wallet-direct/buw/wallet/market/token/search?keyword=${encodeURIComponent(b)}&chainIds=1,56,8453,CT_501`);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json(); if (j.code !== '000000') throw new Error(j.message || 'mã lỗi ' + j.code);
+    const t = pick(j.data || [], sym, px), top = t ? num(t.holdersTop10Percent) : null;
+    const old = D.get(sym), ok = top > 0 && top <= 100;
+    D.set(sym, { t: Date.now(), top: ok ? top : null, n: t ? +t.holders || 0 : 0, c: t?.chainId, a: t?.contractAddress, ...(ok && old && old.a === t.contractAddress && old.clean != null ? { clean: old.clean, cex: old.cex, burn: old.burn } : {}) });
+  }
+  const save = () => LS.set('conc', Object.fromEntries(D));
+  const setSt = (s) => { st = s; const e = $('ccSt'); if (e) e.innerHTML = s; };
+  let paintT = 0; const paint = (now) => { if (!now && Date.now() - paintT < 2500) return; paintT = Date.now(); render(); renderTable(); };
+  async function run(syms) {
+    const need = syms.filter((s) => !NATIVE.has(bare(s)[0]) && !(D.get(s) && Date.now() - D.get(s).t < TTL));
+    for (const s of need) if (!queue.includes(s)) queue.push(s);
+    if (busy) return; if (!queue.length) { summary(); paint(true); return; }
+    busy = true; $('ccAll').disabled = true; let done = 0, err = 0, streak = 0, last = '';
+    const w = async () => { while (queue.length) { const s = queue.shift(); try { await one(s); streak = 0; } catch (e) { err++; last = e.message; if (++streak >= 8) queue = []; } done++; if (done % 5 === 0) setSt(`Đang quét ví… ${done}/${done + queue.length} coin`); paint(); await sleep(350); } };
+    await Promise.all([w(), w(), w()]); save();
+    // lọc ví sàn & ví đốt cho các coin tập trung nhất
+    const deep = [...D].filter(([s, x]) => x.top >= 40 && x.clean == null && (x.c === '1' || (OC.hasMoralis() && CG[x.c])) && universe.has(s)).sort((a, b) => b[1].top - a[1].top).slice(0, 60);
+    let k = 0; for (const [, x] of deep) { setSt(`Đang lọc ví sàn & ví đốt… ${++k}/${deep.length} coin`); try { const r = await OC.cleanTop(CG[x.c], x.a); if (r.clean > 0 && r.clean <= 100) Object.assign(x, r); } catch {} paint(); }
+    save(); busy = false; $('ccAll').disabled = false; summary(err ? ` · <span class="r">${err} coin lỗi (${last.replace(/</g, '')})</span>` : ''); paint(true);
+    if (queue.length) run([]);
+  }
+  function summary(x = '') { const have = [...D].filter(([s, v]) => v.top != null && universe.has(s)).length; setSt(`Có số liệu ví của ${have}/${universe.size} coin · lưu 24 giờ trên máy này${x}`); }
+  function render() {
+    const tb = $('ccTbl').tBodies[0]; if ($('oc_conc').style.display === 'none') return;
+    const L = [...D].map(([s, x]) => ({ s, x, u: universe.get(s), v: best(x) })).filter((o) => o.u && o.v != null && o.v >= F.min && o.u.qv >= F.vol * 1e6 && (!F.fut || isFutMk(o.u.mk))).sort((a, b) => b.v - a.v || a.x.n - b.x.n);
+    tb.innerHTML = L.map((o, i) => { const r = rows.get(o.s); return `<tr data-s="${o.s}"><td>${i + 1}</td><td><b>${o.u.base}</b></td><td>${f1(o.x.top, 1)}%</td><td>${o.x.clean != null ? `<b class="${cls(o.x.clean)}">${f1(o.x.clean, 1)}%</b>` : '<span class="m">chưa lọc</span>'}</td><td>${o.x.n.toLocaleString('vi-VN')}</td><td>${NAMES[o.x.c]}</td><td class="${o.u.chg >= 0 ? 'g' : 'r'}">${f1(o.u.chg, 2)}</td><td>${fv(o.u.qv)}</td><td>${r ? sigCell(r) : `<button class="fScan" data-s="${o.s}">🔍 Quét</button>`}</td><td><button class="ccH">👛 Xem ví</button></td></tr>`; }).join('')
+      || `<tr><td colspan="10" class="m" style="text-align:center;padding:16px">${universe.size ? 'Chưa có coin nào đạt bộ lọc. Bấm “Quét ví toàn sàn”.' : 'Hãy bấm “▶ Quét” trước để tải danh sách coin.'}</td></tr>`;
+  }
+  function init() {
+    $('ccMin').value = F.min; $('ccVol').value = F.vol; $('ccFut').checked = F.fut;
+    const ch = () => { Object.assign(F, { min: +$('ccMin').value || 0, vol: +$('ccVol').value || 0, fut: $('ccFut').checked }); LS.set('concF', F); render(); renderTable(); };
+    for (const k of ['ccMin', 'ccVol', 'ccFut']) $(k).onchange = ch;
+    $('ccAll').onclick = () => { if (!universe.size) return setSt('Hãy bấm “▶ Quét” trước để tải danh sách coin.'); run([...universe.keys()]); };
+    $('ccTbl').tBodies[0].onclick = (e) => { const tr = e.target.closest('tr[data-s]'); if (!tr) return; if (e.target.closest('.ccH')) { OC.openHold(tr.dataset.s); return; } if (e.target.closest('button') || !rows.has(tr.dataset.s)) return; showDetail(tr.dataset.s); renderTable(); if (isM()) setView('chart'); };
+    setSt(st);
+  }
+  return { init, run, render, get, val, cell, min: () => F.min, chain: (c) => NAMES[c] || '' };
+})();
+
 /* ---------- Xuất CSV ---------- */
 $('btnCsv').onclick = () => {
-  const hd = ['Coin', 'Trang thai', 'Huong', 'Bom MM', 'Rui ro xa', 'Giai doan', 'Vao sap toi', 'Kieu', 'Gia vao sap toi', 'P cham %', 'Diem VTS', 'Gia', '24h%', 'KL24h', 'Vao', 'SL', 'TP1', 'TP2', 'TP3', 'Cach nen', 'Thang%', 'PF', 'TongR', 'SoLenh'];
+  const hd = ['Coin', 'Trang thai', 'Huong', 'Bom MM', 'Rui ro xa', 'Top10 vi %', 'Top10 tru san/dot %', 'So vi', 'Giai doan', 'Vao sap toi', 'Kieu', 'Gia vao sap toi', 'P cham %', 'Diem VTS', 'Gia', '24h%', 'KL24h', 'Vao', 'SL', 'TP1', 'TP2', 'TP3', 'Cach nen', 'Thang%', 'PF', 'TongR', 'SoLenh'];
   const st = { NEW: 'Moi', OPEN: 'Dang chay', WAIT: 'Cho' };
-  const lines = [...rows.values()].sort((a, b) => b.prio - a.prio).map((r) => [r.sym, st[r.status], r.dir > 0 ? 'LONG' : r.dir < 0 ? 'SHORT' : r.planDir > 0 ? 'cho LONG' : r.planDir < 0 ? 'cho SHORT' : '', f1(r.pump, 0), f1(r.dump, 0), r.phase || '', r.nx ? (r.nx.dir > 0 ? 'LONG' : 'SHORT') : '', r.nx ? r.nx.kind : '', r.nx ? r.nx.entry : '', r.nx ? f1(r.nx.lp * 100, 0) : '', f1(r.score, 0), r.price, f1(r.chg, 2), Math.round(r.qv),
+  const lines = [...rows.values()].sort((a, b) => b.prio - a.prio).map((r) => [r.sym, st[r.status], r.dir > 0 ? 'LONG' : r.dir < 0 ? 'SHORT' : r.planDir > 0 ? 'cho LONG' : r.planDir < 0 ? 'cho SHORT' : '', f1(r.pump, 0), f1(r.dump, 0), CONC.get(r.sym)?.top ?? '', CONC.get(r.sym)?.clean ?? '', CONC.get(r.sym)?.n ?? '', r.phase || '', r.nx ? (r.nx.dir > 0 ? 'LONG' : 'SHORT') : '', r.nx ? r.nx.kind : '', r.nx ? r.nx.entry : '', r.nx ? f1(r.nx.lp * 100, 0) : '', f1(r.score, 0), r.price, f1(r.chg, 2), Math.round(r.qv),
     r.entry ?? '', r.sl ?? '', r.tp1 ?? '', r.tp2 ?? '', r.tp3 ?? '', r.barsAgo ?? '', isNaN(r.st.win) ? '' : f1(r.st.win * 100, 0), f1(r.st.pf, 2), f1(r.st.totalR, 1), r.st.n].join(','));
   const blob = new Blob(['﻿' + [hd.join(','), ...lines].join('\n')], { type: 'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `vxt-signal_${activeMk}_${$('tf').value}_${Date.now()}.csv`; a.click();
@@ -2585,7 +2676,7 @@ function syncExch() {
 $('exch').onchange = () => { syncExch(); saveUI(); ChartLive.stop(); CH.sym = null; selected = null; scan(); };
 syncExch();
 $('whType').innerHTML = '<option value="">Mọi loại sự kiện</option>' + Object.entries(Whale.TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-for (const id of ['whType', 'whSym', 'whMin']) $(id).oninput = () => Whale.renderPanel(); OC.init(); FUND.init();
+for (const id of ['whType', 'whSym', 'whMin']) $(id).oninput = () => Whale.renderPanel(); OC.init(); FUND.init(); CONC.init();
 $('whCsv').onclick = () => Whale.csv(); $('whClear').onclick = (e) => Whale.clearAll(e.target);
 $('whSum').tBodies[0].onclick = (e) => { const tr = e.target.closest('tr[data-s]'); if (tr && rows.has(tr.dataset.s)) { showDetail(tr.dataset.s); renderTable(); if (isM()) setView('chart'); else window.scrollTo({ top: 0, behavior: 'smooth' }); } };
 Whale.renderPanel();
